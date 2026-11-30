@@ -10,12 +10,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="hub.css" />
   <script>
-    // Route ?room= links: new 4-char game codes (A123 / W456) -> unified room.html; legacy 6-char -> Wordle Arena
+    // Route ?room= links: 4-5 char game codes (A123 / W456 / BB789) -> unified room.html; legacy 6-char -> Wordle Arena
     (function () {
       const params = new URLSearchParams(window.location.search);
       if (params.has('room')) {
         const code = (params.get('room') || '').trim().toUpperCase();
-        if (/^[A-Z]\d{3}$/.test(code)) {
+        if (/^[A-Z]{1,2}\d{3}$/.test(code)) {
           window.location.replace('room.html' + window.location.search);
         } else {
           window.location.replace('games/wordle-arena/index.html' + window.location.search);
@@ -38,11 +38,15 @@
       </div>
       <div class="hub-brand-text">
         <span class="hub-brand-name">Couch Arcade</span>
-        <span class="hub-brand-sub">5-Player Cartoon Game Hub · TV &amp; Touch Ready</span>
+        <span class="hub-brand-sub">5-Player Cartoon Game Hub · TV, Controller &amp; Touch Ready</span>
       </div>
     </div>
 
     <div class="hub-status-bar">
+      <button type="button" id="btn-hub-leaderboards" class="tv-mode-btn" title="View per-game leaderboards and high scores">
+        <span aria-hidden="true">🏆</span>
+        <span>Leaderboards</span>
+      </button>
       <button type="button" id="btn-hub-account" class="account-btn" title="Sign in, create an account, and view your per-game achievements">
         <span id="hub-acc-ava" aria-hidden="true">⭐</span>
         <span id="hub-acc-label">Sign In / Trophies</span>
@@ -50,6 +54,10 @@
       <button type="button" id="btn-tv-mode" class="tv-mode-btn" title="Cast the Main Menu on your TV and scan with phones to connect players!">
         <span aria-hidden="true">📺</span>
         <span id="tv-mode-label">TV Mode: OFF</span>
+      </button>
+      <button type="button" id="btn-hub-cast" class="tv-mode-btn" title="Cast Couch Arcade directly to your Chromecast or TV display">
+        <span aria-hidden="true">📡</span>
+        <span>Cast</span>
       </button>
       <label class="hub-name-wrap" id="hub-name-label" title="Your display name in game rooms">
         <span>Pilot</span>
@@ -200,6 +208,10 @@
   <script src="shared/accounts.js"></script>
   <script src="shared/room-sync.js"></script>
   <script src="games-registry.js"></script>
+  <script src="shared/leaderboard.js"></script>
+  <script type="module" src="shared/firebase-config.js"></script>
+  <script src="shared/input.js"></script>
+  <script src="shared/cast.js"></script>
   <script src="shared/lounge.js"></script>
   <script>
     (function () {
@@ -214,6 +226,8 @@
       const nameLabel = document.getElementById('hub-name-label');
       const tvModeBtn = document.getElementById('btn-tv-mode');
       const tvModeLabel = document.getElementById('tv-mode-label');
+      const btnHubCast = document.getElementById('btn-hub-cast');
+      const btnHubLeaderboards = document.getElementById('btn-hub-leaderboards');
       const btnHubAccount = document.getElementById('btn-hub-account');
       const hubAccAva = document.getElementById('hub-acc-ava');
       const hubAccLabel = document.getElementById('hub-acc-label');
@@ -239,6 +253,12 @@
         return String(s || '').replace(/[&<>"']/g, (m) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
         }[m]));
+      }
+
+      if (btnHubLeaderboards && window.CouchLeaderboard) {
+        btnHubLeaderboards.addEventListener('click', () => {
+          window.CouchLeaderboard.openModal();
+        });
       }
 
       // ---- Account Header Sync ----
@@ -637,8 +657,14 @@
         if (tvModeBtn) tvModeBtn.classList.toggle('active', tvMode);
         if (tvModeLabel) tvModeLabel.textContent = tvMode ? 'TV Mode: ON' : 'TV Mode: OFF';
         tvHubBanner.classList.toggle('hidden', !tvMode);
-        if (tvMode) startTvHubParty();
-        else stopTvHubParty();
+        if (tvMode) {
+          startTvHubParty();
+          if (window.CouchRoom && window.CouchRoom.requestWakeLock) {
+            window.CouchRoom.requestWakeLock();
+          }
+        } else {
+          stopTvHubParty();
+        }
 
         cards.forEach((c, i) => {
           const ctaSpan = c.querySelector('.game-cta-text');
@@ -657,6 +683,21 @@
         });
       }
 
+      if (btnHubCast && window.CouchCast) {
+        btnHubCast.addEventListener('click', () => {
+          const tvUrl = new URL('index.html', window.location.href);
+          tvUrl.searchParams.set('tv', '1');
+          window.CouchCast.openCastModal({
+            targetUrl: tvUrl.toString(),
+            onEnableTvMode: () => {
+              tvMode = true;
+              try { sessionStorage.setItem('couch_arcade_tv_mode', '1'); } catch (e) {}
+              syncTvModeUI();
+            },
+          });
+        });
+      }
+
       games.forEach((game, idx) => {
         const card = document.createElement('a');
         card.href = buildRoomLaunchUrl(game);
@@ -665,7 +706,16 @@
         card.dataset.index = String(idx);
 
         let statHtml = '';
-        if (game.statKey && game.formatStat) {
+        if (window.CouchLeaderboard && window.CouchLeaderboard.getTopEntry) {
+          const top = window.CouchLeaderboard.getTopEntry(game.id);
+          if (top) {
+            const fmt = (game.leaderboard && game.leaderboard.formatValue)
+              ? game.leaderboard.formatValue(top.value, top)
+              : `${Number(top.value).toLocaleString()} pts`;
+            statHtml = `<div class="game-stat">🥇 ${escapeHtml(top.playerName)} · ${escapeHtml(fmt)}</div>`;
+          }
+        }
+        if (!statHtml && game.statKey && game.formatStat) {
           const raw = localStorage.getItem(game.statKey);
           const formatted = raw ? game.formatStat(raw) : null;
           if (formatted) {
@@ -691,12 +741,24 @@
               <span class="meta-tag">${game.input}</span>
             </div>
             ${statHtml}
-            <div class="game-cta" style="background: ${game.ctaBg || game.accent}">
-              <span class="game-cta-text">Open Game Room!</span>
-              <span aria-hidden="true">→</span>
+            <div class="game-cta-row">
+              <div class="game-cta" style="background: ${game.ctaBg || game.accent}">
+                <span class="game-cta-text">Open Game Room!</span>
+                <span aria-hidden="true">→</span>
+              </div>
+              <button type="button" class="game-lb-btn" data-lb-game="${escapeHtml(game.id)}" title="${escapeHtml(game.title)} Leaderboard">🏆</button>
             </div>
           </div>
         `;
+
+        const lbBtn = card.querySelector('[data-lb-game]');
+        if (lbBtn && window.CouchLeaderboard) {
+          lbBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.CouchLeaderboard.openModal({ gameId: game.id });
+          });
+        }
 
         card.addEventListener('click', (e) => {
           e.preventDefault();
@@ -710,13 +772,35 @@
 
       syncTvModeUI();
 
+      // Live-update game card #1 record badges when Firebase cloud leaderboards finish loading
+      if (window.CouchLeaderboard && window.CouchLeaderboard.onChange) {
+        window.CouchLeaderboard.onChange((changedGameId) => {
+          const idx = games.findIndex((g) => g.id === changedGameId);
+          if (idx < 0 || !cards[idx]) return;
+          const game = games[idx];
+          const top = window.CouchLeaderboard.getTopEntry(game.id);
+          if (!top) return;
+          const fmt = (game.leaderboard && game.leaderboard.formatValue)
+            ? game.leaderboard.formatValue(top.value, top)
+            : `${Number(top.value).toLocaleString()} pts`;
+          let statEl = cards[idx].querySelector('.game-stat');
+          if (!statEl) {
+            statEl = document.createElement('div');
+            statEl.className = 'game-stat';
+            const ctaRow = cards[idx].querySelector('.game-cta-row');
+            if (ctaRow) ctaRow.parentNode.insertBefore(statEl, ctaRow);
+          }
+          statEl.textContent = `🥇 ${top.playerName} · ${fmt}`;
+        });
+      }
+
       // Cheerful "Next Adventure Slot" card
       const nextSlot = document.createElement('div');
       nextSlot.className = 'game-card coming-soon';
       nextSlot.innerHTML = `
         <div class="coming-soon-icon" aria-hidden="true">★</div>
         <h3>Next Game Coming Soon!</h3>
-        <p>Drop your next creation in <code>games/</code> and register it in <code>games-registry.js</code> to get an instant Pre-Game Room &amp; TV Mode!</p>
+        <p>Copy <code>games/_template/</code> and register it in <code>games-registry.js</code> to get an instant Pre-Game Room, Leaderboard &amp; TV Mode!</p>
       `;
       grid.appendChild(nextSlot);
 
@@ -730,11 +814,19 @@
 
       if (cards.length) setFocused(0);
 
+      function isAnyModalOpen() {
+        return Boolean(
+          document.getElementById('ca-account-modal') ||
+          document.getElementById('ca-lb-backdrop') ||
+          document.getElementById('ca-cast-backdrop')
+        );
+      }
+
       // Keyboard navigation for TV / Couch
       window.addEventListener('keydown', (e) => {
         if (!cards.length) return;
         if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-        if (document.getElementById('ca-account-modal')) return;
+        if (isAnyModalOpen()) return;
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'd' || e.key === 'D') {
           e.preventDefault();
           setFocused(focusIndex + 1);
@@ -752,48 +844,29 @@
         }
       });
 
-      // Gamepad API polling for controller status & menu navigation
-      let lastMoveTime = 0;
-      let prevConfirm = false;
-
-      function updateGamepadStatus() {
-        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
-        if (pads.length === 0) {
-          statusChip.classList.remove('connected');
-          statusText.textContent = 'No Controllers';
-        } else {
-          statusChip.classList.add('connected');
-          statusText.textContent =
-            pads.length === 1 ? '1 Controller Ready!' : `${pads.length} Controllers Ready!`;
-        }
-        return pads;
+      // Unified Multi-Controller Gamepad Navigation (Cards, Open Rooms, Leaderboards, Cast, TV, Account)
+      if (window.CouchInput && window.CouchInput.createMenuNavigator) {
+        window.CouchInput.createMenuNavigator({
+          getItems: () => Array.from(document.querySelectorAll(
+            '#games-grid a.game-card, #open-rooms-list .open-room-join-btn, #btn-hub-leaderboards, #btn-hub-account, #btn-tv-mode, #btn-hub-cast'
+          )),
+          isBlocked: () => isAnyModalOpen() || Boolean(document.activeElement && document.activeElement.tagName === 'INPUT'),
+          onPadsChange: (pads) => {
+            if (!pads || pads.length === 0) {
+              statusChip.classList.remove('connected');
+              statusText.textContent = 'No Controllers';
+            } else {
+              statusChip.classList.add('connected');
+              statusText.textContent =
+                pads.length === 1 ? '1 Controller Ready!' : `${pads.length} Controllers Ready!`;
+            }
+          },
+          onFocusChange: (el) => {
+            const cIdx = cards.indexOf(el);
+            if (cIdx >= 0) setFocused(cIdx);
+          },
+        });
       }
-
-      function pollGamepads(ts) {
-        const pads = updateGamepadStatus();
-        if (pads.length > 0 && cards.length > 0 && !document.getElementById('ca-account-modal')) {
-          const gp = pads[0];
-          const ax = gp.axes && gp.axes.length > 0 ? gp.axes[0] : 0;
-          const left = ax < -0.5 || (gp.buttons[14] && gp.buttons[14].pressed);
-          const right = ax > 0.5 || (gp.buttons[15] && gp.buttons[15].pressed);
-          const confirm = (gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[9] && gp.buttons[9].pressed);
-
-          if ((left || right) && ts - lastMoveTime > 240) {
-            setFocused(focusIndex + (right ? 1 : -1));
-            cards[focusIndex].focus();
-            lastMoveTime = ts;
-          }
-          if (confirm && !prevConfirm) {
-            launchGameRoom(games[focusIndex]);
-          }
-          prevConfirm = Boolean(confirm);
-        }
-        requestAnimationFrame(pollGamepads);
-      }
-
-      window.addEventListener('gamepadconnected', updateGamepadStatus);
-      window.addEventListener('gamepaddisconnected', updateGamepadStatus);
-      requestAnimationFrame(pollGamepads);
     })();
   </script>
 </body>

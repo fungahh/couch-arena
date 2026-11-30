@@ -151,6 +151,9 @@
       this.fastWatchdog = null;
       this.joinRetryTimer = null;
       this.hbTimer = null;
+      this.sweepTimer = null;
+      this.pingTimer = null;
+      this.rttMs = null;
       this.retryCount = 0;
       this.msgSeq = 0;
       this.rtSeqOut = 0;
@@ -183,7 +186,7 @@
 
       this._onPageHide = () => {
         if (!this.isHost && !this.destroyed) {
-          this.sendSignal({ type: 'PLAYER_LEAVE' });
+          this.sendSignal({ type: 'PLAYER_LEAVE' }, { forceRelay: true });
         }
       };
     }
@@ -206,24 +209,34 @@
       return Boolean((this.hostConn && this.hostConn.open) || (this.hostFastConn && this.hostFastConn.open));
     }
 
+    getLatencyInfo() {
+      const fastOpen = this.hasOpenFastP2p();
+      const p2pOpen = this.hasOpenP2p();
+      const relayOpen = Boolean(this.relay && this.relay.connected);
+      const transport = fastOpen ? 'P2P UDP' : p2pOpen ? 'P2P Live' : relayOpen ? 'Relay' : 'Offline';
+      return { transport, rttMs: this.rttMs };
+    }
+
     _updateStatus() {
       if (this.destroyed) return;
       const fastOpen = this.hasOpenFastP2p();
       const p2pOpen = this.hasOpenP2p();
       const relayOpen = Boolean(this.relay && this.relay.connected);
       const peerOpen = Boolean(this.peer && !this.peer.destroyed && this.peer.open);
+      const rttSuffix = typeof this.rttMs === 'number' ? ` · ${this.rttMs}ms` : '';
+      const meta = { transport: fastOpen ? 'P2P UDP' : p2pOpen ? 'P2P Live' : relayOpen ? 'Relay' : 'Offline', rttMs: this.rttMs };
 
       if (this.isHost) {
-        if (fastOpen) this.onStatusChange('ok', 'P2P UDP');
-        else if (p2pOpen) this.onStatusChange('ok', 'P2P Live');
-        else if (peerOpen || relayOpen) this.onStatusChange('ok', 'Room Online');
-        else this.onStatusChange('warn', 'Connecting...');
+        if (fastOpen) this.onStatusChange('ok', `P2P UDP${rttSuffix}`, meta);
+        else if (p2pOpen) this.onStatusChange('ok', `P2P Live${rttSuffix}`, meta);
+        else if (peerOpen || relayOpen) this.onStatusChange('ok', 'Room Online', meta);
+        else this.onStatusChange('warn', 'Connecting...', meta);
       } else {
-        if (fastOpen) this.onStatusChange('ok', 'P2P UDP');
-        else if (p2pOpen) this.onStatusChange('ok', 'P2P Live');
-        else if (relayOpen && (this.admitted || this.waitingApproval)) this.onStatusChange('ok', 'Live (Relay)');
-        else if (relayOpen) this.onStatusChange('warn', 'Joining Room...');
-        else this.onStatusChange('warn', 'Connecting...');
+        if (fastOpen) this.onStatusChange('ok', `P2P UDP${rttSuffix}`, meta);
+        else if (p2pOpen) this.onStatusChange('ok', `P2P Live${rttSuffix}`, meta);
+        else if (relayOpen && (this.admitted || this.waitingApproval)) this.onStatusChange('ok', `Live (Relay)${rttSuffix}`, meta);
+        else if (relayOpen) this.onStatusChange('warn', 'Joining Room...', meta);
+        else this.onStatusChange('warn', 'Connecting...', meta);
       }
     }
 
@@ -440,7 +453,7 @@
           onOpen: () => {
             this._updateStatus();
             if (this.isHost) {
-              this.sendSignal({ type: 'HOST_HELLO', tvMode: this.tvMode, players: this.players });
+              this.sendSignal({ type: 'HOST_HELLO', tvMode: this.tvMode, players: this.players }, { forceRelay: true });
             } else if (!this.admitted && !this.waitingApproval) {
               this._sendJoinReq();
               this._startJoinRetry();
@@ -463,6 +476,44 @@
           this.relay.send({ type: 'HEARTBEAT', senderId: this.myId, ts: Date.now() });
         }
       }, 6000);
+
+      // Host-side sweep: prune relay-only remote guests that stopped heartbeating (>24s silent)
+      if (this.isHost) {
+        this.sweepTimer = setInterval(() => {
+          if (this.destroyed) return;
+          const now = Date.now();
+          let removed = false;
+          for (const [pid, pl] of Object.entries(this.players)) {
+            if (!pl || pl.isLocal || pl.isHost) continue;
+            const peerId = this.playerToPeerId[pid];
+            const hasP2p = Boolean(
+              (peerId && this.conns[peerId] && this.conns[peerId].open) ||
+              (peerId && this.fastConns[peerId] && this.fastConns[peerId].open)
+            );
+            if (hasP2p) {
+              this.lastSeenByPlayer[pid] = now;
+              continue;
+            }
+            const last = this.lastSeenByPlayer[pid] || 0;
+            if (last > 0 && now - last > 24000) {
+              delete this.players[pid];
+              delete this.lastSeenByPlayer[pid];
+              removed = true;
+            }
+          }
+          if (removed) {
+            this.emitRoster();
+            this.broadcastRoster();
+          }
+        }, 6000);
+      } else {
+        // Guest-side lightweight RTT measurement every 3s over active fastest lane
+        this.pingTimer = setInterval(() => {
+          if (this.destroyed || !this.admitted) return;
+          const t0 = Math.round(performance.now());
+          this.sendRealtime({ type: 'NET_PING', t0 }, { urgent: true });
+        }, 3000);
+      }
 
       if (!this.isHost) {
         this._startJoinRetry();
@@ -835,11 +886,14 @@
           resolve({ ok: false, notFound: true });
         }, 4000);
         this.pendingLookups[reqId] = { resolve, timer };
+        const pinHash = (global.CouchAccounts && global.CouchAccounts.hashPin)
+          ? global.CouchAccounts.hashPin(pin)
+          : '';
         this.sendSignal({
           type: 'ACCOUNT_LOOKUP',
           reqId,
           username,
-          pin,
+          pinHash,
         });
       });
     }
@@ -921,7 +975,7 @@
       this.broadcastRoster();
     }
 
-    sendToPlayer(playerId, payload, directConn = null) {
+    sendToPlayer(playerId, payload, directConn = null, opts = {}) {
       if (!this.isHost || !playerId) return;
       const msg = {
         ...payload,
@@ -935,10 +989,11 @@
       }
       const remotePeer = this.playerToPeerId[playerId];
       const conn = directConn || (remotePeer ? this.conns[remotePeer] : null);
+      let sentViaP2p = false;
       if (conn && conn.open) {
-        try { conn.send(msg); } catch (e) {}
+        try { conn.send(msg); sentViaP2p = true; } catch (e) {}
       }
-      if (this.relay && this.relay.connected) {
+      if ((!sentViaP2p || opts.forceRelay) && this.relay && this.relay.connected) {
         this.relay.send(msg);
       }
     }
@@ -1022,7 +1077,7 @@
       }
     }
 
-    sendSignal(payload) {
+    sendSignal(payload, opts = {}) {
       const msg = {
         ...payload,
         senderId: this.myId,
@@ -1032,16 +1087,35 @@
       if (this.bc) {
         try { this.bc.postMessage(msg); } catch (e) {}
       }
+      let needsRelay = Boolean(opts.forceRelay);
       if (this.isHost) {
-        for (const conn of Object.values(this.conns)) {
+        const remoteIds = Object.values(this.players).filter((p) => !p.isLocal).map((p) => p.id);
+        const sentPeers = new Set();
+        let allRemoteOnP2p = remoteIds.length > 0;
+        for (const rid of remoteIds) {
+          const rPeer = this.playerToPeerId[rid];
+          const conn = rPeer ? this.conns[rPeer] : null;
           if (conn && conn.open) {
-            try { conn.send(msg); } catch (e) {}
+            try { conn.send(msg); sentPeers.add(rPeer); } catch (e) {}
+          } else {
+            allRemoteOnP2p = false;
           }
         }
+        for (const [peerId, conn] of Object.entries(this.conns)) {
+          if (!sentPeers.has(peerId) && conn && conn.open) {
+            try { conn.send(msg); sentPeers.add(peerId); } catch (e) {}
+          }
+        }
+        const hasPendingNoP2p = Object.values(this.pendingRequests).some((r) => !(r.conn && r.conn.open));
+        if (!allRemoteOnP2p || hasPendingNoP2p) {
+          needsRelay = true;
+        }
       } else if (this.hostConn && this.hostConn.open) {
-        try { this.hostConn.send(msg); } catch (e) {}
+        try { this.hostConn.send(msg); } catch (e) { needsRelay = true; }
+      } else {
+        needsRelay = true;
       }
-      if (this.relay) {
+      if (needsRelay && this.relay) {
         this.relay.send(msg);
       }
     }
@@ -1051,6 +1125,22 @@
       if (data.targetId && data.targetId !== this.myId) return;
 
       if (data._rt) {
+        if (data.type === 'NET_PING' && this.isHost) {
+          this.lastSeenByPlayer[data.senderId] = Date.now();
+          const pong = { type: 'NET_PONG', _rt: true, t0: data.t0, targetId: data.senderId, senderId: this.myId };
+          if (fromConn && fromConn.open) {
+            try { fromConn.send(pong); } catch (e) {}
+          } else if (this.relay && this.relay.connected) {
+            this.relay.send(pong);
+          }
+          return;
+        }
+        if (data.type === 'NET_PONG' && !this.isHost && typeof data.t0 === 'number') {
+          const rtt = Math.max(1, Math.min(999, Math.round(performance.now() - data.t0)));
+          this.rttMs = this.rttMs === null ? rtt : Math.round(this.rttMs * 0.65 + rtt * 0.35);
+          this._updateStatus();
+          return;
+        }
         if (data._edge && data._eid) {
           if (this.seenEids.has(data._eid)) return;
           this.seenEids.add(data._eid);
@@ -1082,6 +1172,11 @@
 
       if (data.type === 'HEARTBEAT' && this.isHost) {
         this.lastSeenByPlayer[data.senderId] = Date.now();
+        return;
+      }
+
+      if (data.type === 'LB_SYNC' && data.entries && global.CouchLeaderboard && global.CouchLeaderboard.mergeRemoteEntries) {
+        global.CouchLeaderboard.mergeRemoteEntries(data.gameId, data.entries);
         return;
       }
 
@@ -1121,9 +1216,16 @@
 
       if (data.type === 'ACCOUNT_LOOKUP' && this.isHost) {
         let res = { ok: false, notFound: true };
-        if (global.CouchAccounts && global.CouchAccounts.verifyAccountCredentials) {
-          res = global.CouchAccounts.verifyAccountCredentials(data.username, data.pin);
+        if (global.CouchAccounts) {
+          if (data.pinHash !== undefined && global.CouchAccounts.verifyAccountByHash) {
+            res = global.CouchAccounts.verifyAccountByHash(data.username, data.pinHash);
+          } else if (global.CouchAccounts.verifyAccountCredentials) {
+            res = global.CouchAccounts.verifyAccountCredentials(data.username, data.pin);
+          }
         }
+        const safeAccount = res.ok && res.account && global.CouchAccounts && global.CouchAccounts.sanitizeAccountForTransfer
+          ? global.CouchAccounts.sanitizeAccountForTransfer(res.account)
+          : (res.ok ? res.account : null);
         this.sendToPlayer(
           data.senderId,
           {
@@ -1131,7 +1233,7 @@
             reqId: data.reqId,
             ok: Boolean(res.ok),
             error: res.error || '',
-            account: res.ok ? res.account : null,
+            account: safeAccount,
           },
           fromConn
         );
@@ -1255,6 +1357,15 @@
       this.onMessage(data);
     }
 
+    syncLeaderboard(gameId) {
+      if (!global.CouchLeaderboard || !global.CouchLeaderboard.getEntries) return;
+      const gid = gameId || this.gameId.replace(/^lobby_/, '');
+      const entries = global.CouchLeaderboard.getEntries(gid, { limit: 15 });
+      if (entries && entries.length > 0) {
+        this.sendSignal({ type: 'LB_SYNC', gameId: gid, entries });
+      }
+    }
+
     destroy() {
       this.destroyed = true;
       document.removeEventListener('visibilitychange', this._onVisibility);
@@ -1265,6 +1376,8 @@
       clearTimeout(this.fastWatchdog);
       clearInterval(this.joinRetryTimer);
       clearInterval(this.hbTimer);
+      clearInterval(this.sweepTimer);
+      clearInterval(this.pingTimer);
       for (const entry of Object.values(this.pendingLookups)) {
         clearTimeout(entry.timer);
       }
@@ -1286,8 +1399,12 @@
   }
 
   let _wakeLockSentinel = null;
-  async function requestWakeLock() {
+  let _wakeLockWanted = false;
+  let _wakeLockBound = false;
+
+  async function _acquireWakeLockNow() {
     if (typeof navigator === 'undefined' || !navigator.wakeLock || !navigator.wakeLock.request) return false;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
     try {
       if (_wakeLockSentinel && !_wakeLockSentinel.released) return true;
       _wakeLockSentinel = await navigator.wakeLock.request('screen');
@@ -1296,6 +1413,27 @@
     } catch (e) {
       return false;
     }
+  }
+
+  async function requestWakeLock() {
+    _wakeLockWanted = true;
+    if (!_wakeLockBound && typeof document !== 'undefined') {
+      _wakeLockBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (_wakeLockWanted && document.visibilityState === 'visible') {
+          _acquireWakeLockNow();
+        }
+      });
+    }
+    return _acquireWakeLockNow();
+  }
+
+  async function releaseWakeLock() {
+    _wakeLockWanted = false;
+    if (_wakeLockSentinel && !_wakeLockSentinel.released) {
+      try { await _wakeLockSentinel.release(); } catch (e) {}
+    }
+    _wakeLockSentinel = null;
   }
 
   global.CouchRoom = {
@@ -1308,5 +1446,6 @@
     savePlayerName,
     ensurePeerJs,
     requestWakeLock,
+    releaseWakeLock,
   };
 })(window);

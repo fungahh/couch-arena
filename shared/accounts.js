@@ -267,6 +267,18 @@
     } catch (e) {}
   }
 
+  let cloudSaveTimer = null;
+
+  function scheduleCloudSave(acc) {
+    if (!acc || !cloudAdapter || typeof cloudAdapter.saveAccount !== 'function') return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+      try {
+        Promise.resolve(cloudAdapter.saveAccount(acc)).catch(() => {});
+      } catch (e) {}
+    }, 600);
+  }
+
   function notifyChange() {
     const active = getActiveAccount();
     if (active) {
@@ -274,6 +286,7 @@
         localStorage.setItem('couch_arcade_name', active.username);
         localStorage.setItem('wa_nickname', active.username);
       } catch (e) {}
+      scheduleCloudSave(active);
     }
     listeners.forEach((fn) => {
       try { fn(active); } catch (e) {}
@@ -333,6 +346,13 @@
     return { ok: true, account: acc };
   }
 
+  function sanitizeAccountForTransfer(acc) {
+    if (!acc) return null;
+    const clean = ensureAccountShape({ ...acc });
+    delete clean.pinHash;
+    return clean;
+  }
+
   function verifyAccountCredentials(username, pin = '') {
     const handle = normalizeHandle(username);
     if (!handle) return { ok: false, error: 'Enter your account name.' };
@@ -344,6 +364,18 @@
       return { ok: false, wrongPin: true, error: 'Incorrect 4-digit PIN — try again!' };
     }
     return { ok: true, account: ensureAccountShape(acc) };
+  }
+
+  function verifyAccountByHash(username, providedPinHash = '') {
+    const handle = normalizeHandle(username);
+    if (!handle) return { ok: false, error: 'Enter your account name.' };
+    const map = loadAllMap();
+    const acc = map[handle];
+    if (!acc) return { ok: false, notFound: true, error: `No account named "${username.trim()}" found.` };
+    if (acc.pinHash && acc.pinHash !== String(providedPinHash || '')) {
+      return { ok: false, wrongPin: true, error: 'Incorrect 4-digit PIN — try again!' };
+    }
+    return { ok: true, account: sanitizeAccountForTransfer(acc) };
   }
 
   function loginAccount({ username, pin = '' }) {
@@ -363,15 +395,26 @@
     const map = loadAllMap();
     const existing = map[handle];
     const mergedAch = { ...(existing ? existing.achievements : {}), ...(remoteAcc.achievements || {}) };
-    const mergedGames = {
-      ...(existing && existing.stats ? existing.stats.gamesPlayed : {}),
-      ...(remoteAcc.stats ? remoteAcc.stats.gamesPlayed : {}),
-    };
+    const mergedGames = { ...(existing && existing.stats ? existing.stats.gamesPlayed : {}) };
+    if (remoteAcc.stats && remoteAcc.stats.gamesPlayed) {
+      for (const [gid, count] of Object.entries(remoteAcc.stats.gamesPlayed)) {
+        mergedGames[gid] = Math.max(Number(mergedGames[gid] || 0), Number(count || 0));
+      }
+    }
+    const mergedVet = { ...(existing && existing.veteran ? existing.veteran : {}) };
+    if (remoteAcc.veteran && typeof remoteAcc.veteran === 'object') {
+      for (const [gid, pts] of Object.entries(remoteAcc.veteran)) {
+        mergedVet[gid] = Math.max(Number(mergedVet[gid] || 0), Number(pts || 0));
+      }
+    }
     const merged = ensureAccountShape({
       ...(existing || {}),
       ...remoteAcc,
+      pinHash: (existing && existing.pinHash) || remoteAcc.pinHash || '',
+      hasPin: Boolean((existing && existing.hasPin) || remoteAcc.hasPin || (existing && existing.pinHash)),
       handle,
       achievements: mergedAch,
+      veteran: mergedVet,
       stats: { ...(existing ? existing.stats : {}), ...(remoteAcc.stats || {}), gamesPlayed: mergedGames },
       lastLoginAt: Date.now(),
     });
@@ -422,7 +465,8 @@
     acc.stats.gamesPlayed[gameId] = (acc.stats.gamesPlayed[gameId] || 0) + 1;
     map[acc.handle] = acc;
     saveAllMap(map);
-    if (acc.stats.gamesPlayed['astro-purge'] > 0 && acc.stats.gamesPlayed['wordle-arena'] > 0) {
+    const distinctPlayed = Object.values(acc.stats.gamesPlayed).filter((c) => Number(c) > 0).length;
+    if (distinctPlayed >= 2) {
       unlockAchievement('hub_dual_star');
     }
   }
@@ -1289,6 +1333,17 @@
           const username = backdrop.querySelector('#ca-login-user').value.trim();
           const pin = backdrop.querySelector('#ca-login-pin').value.trim();
           let res = loginAccount({ username, pin });
+          if (!res.ok && res.notFound && cloudAdapter && typeof cloudAdapter.lookupAccount === 'function') {
+            try {
+              const cloudRes = await cloudAdapter.lookupAccount(username, hashPin(pin));
+              if (cloudRes && cloudRes.ok && cloudRes.account) {
+                const imported = importRemoteAccount({ ...cloudRes.account, pinHash: hashPin(pin) }, true);
+                res = { ok: true, account: imported };
+              } else if (cloudRes && cloudRes.wrongPin) {
+                res = { ok: false, error: cloudRes.error || 'Incorrect 4-digit PIN — try again!' };
+              }
+            } catch (err) {}
+          }
           if (!res.ok && res.notFound && typeof opts.remoteLookupFn === 'function') {
             try {
               const remote = await opts.remoteLookupFn(username, pin);
@@ -1344,16 +1399,48 @@
     render();
   }
 
+  let cloudAdapter = null;
+
+  function setCloudAdapter(adapter) {
+    cloudAdapter = adapter && typeof adapter === 'object' ? adapter : null;
+  }
+
+  function registerGameDefinitions({ gameId, gameTitle, achievements, veteranTitles } = {}) {
+    const gid = normalizeGameId(gameId);
+    if (!gid) return;
+    if (Array.isArray(veteranTitles) && veteranTitles.length > 0) {
+      GAME_VETERAN_TITLES[gid] = veteranTitles.slice();
+    }
+    if (Array.isArray(achievements)) {
+      for (const a of achievements) {
+        if (!a || !a.id) continue;
+        if (!ACHIEVEMENTS.some((x) => x.id === a.id)) {
+          ACHIEVEMENTS.push({
+            id: a.id,
+            game: gid,
+            gameTitle: a.gameTitle || gameTitle || gid,
+            icon: a.icon || '🏆',
+            title: a.title || a.id,
+            desc: a.desc || '',
+          });
+        }
+      }
+    }
+  }
+
   global.CouchAccounts = {
     AVATARS,
     ACHIEVEMENTS,
     VETERAN_TIERS,
     GAME_VETERAN_TITLES,
+    hashPin,
+    sanitizeAccountForTransfer,
     getActiveAccount,
     listAccounts,
     createAccount,
     loginAccount,
     verifyAccountCredentials,
+    verifyAccountByHash,
     importRemoteAccount,
     logout,
     getTrophyCount,
@@ -1368,5 +1455,8 @@
     onChange,
     openAccountModal,
     showAchievementToast,
+    registerGameDefinitions,
+    setCloudAdapter,
+    getCloudAdapter: () => cloudAdapter,
   };
 })(window);
