@@ -328,7 +328,10 @@
       tagClass: 'weapon',
       icon: '⚡',
       maxLevel: 5,
-      describe: (nextLv) => `Mounts ${nextLv}-barrel ray blasters on your UFO rim with faster fire rate.`,
+      describe: (nextLv) =>
+        nextLv >= 4
+          ? `Mounts ${nextLv} heavy plasma blasters with faster fire rate & piercing center bolts!`
+          : `Mounts ${nextLv} glowing ray blasters on your UFO rim with higher bolt damage & fire rate.`,
     },
     {
       id: 'plasma_rail',
@@ -339,20 +342,20 @@
       maxLevel: 5,
       describe: (nextLv) =>
         nextLv === 1
-          ? 'Mounts a heavy railgun dish that always locks onto the strongest enemy on the map with a full-arena piercing beam!'
+          ? 'Mounts a crystalline railgun dish that always locks onto the strongest enemy on the map with a full-arena piercing beam!'
           : `Dome Railgun Lv ${nextLv}: Massive armor-piercing blast (+35% vs Bosses/Elites), wider beam & faster recharge.`,
     },
     {
       id: 'homing_missiles',
-      name: 'Retro Rocket Pods',
+      name: 'Explosive Rocket Pods',
       tag: 'Weapon',
       tagClass: 'weapon',
       icon: '🚀',
       maxLevel: 5,
       describe: (nextLv) =>
         nextLv === 1
-          ? 'Bolts twin striped rocket pods onto your UFO that launch homing missiles!'
-          : `Rocket Pods Lv ${nextLv}: Fires ${nextLv + 1} seeking rockets per volley.`,
+          ? 'Bolts twin striped rocket pods onto your UFO that launch fast homing rockets with fiery splash explosions!'
+          : `Rocket Pods Lv ${nextLv}: Launches ${nextLv + 1} explosive homing rockets with bigger blast radius & heavy AoE damage!`,
     },
     {
       id: 'orbital_blades',
@@ -363,32 +366,32 @@
       maxLevel: 5,
       describe: (nextLv) =>
         nextLv === 1
-          ? 'Deploys 6 supercharged tight-orbit razor star-saws that shred viruses & slice red globs!'
-          : `Super Star-Saws Lv ${nextLv}: ${(nextLv + 2) * 2} glowing razor stars spinning faster with heavy slice damage!`,
+          ? 'Deploys 3 supercharged tight-orbit razor star-saws that shred viruses & slice red globs!'
+          : `Super Star-Saws Lv ${nextLv}: ${nextLv + 2} glowing razor stars spinning faster with sharp slice damage!`,
     },
     {
       id: 'chain_lightning',
-      name: 'Tesla Antennae',
+      name: 'Tesla Storm Coils',
       tag: 'Weapon',
       tagClass: 'weapon',
       icon: '🌩️',
       maxLevel: 5,
       describe: (nextLv) =>
         nextLv === 1
-          ? 'Adds crackling Tesla coils to your UFO that arc lightning across viruses.'
-          : `Tesla Coils Lv ${nextLv}: Zaps ${nextLv + 2} viruses per chain with higher voltage.`,
+          ? 'Mounts crackling Tesla coils that unleash high-voltage forked lightning across 4 viruses (+25% vs chilled)!'
+          : `Tesla Storm Lv ${nextLv}: Chains high-voltage lightning across ${nextLv + 3} viruses with faster zap rate!`,
     },
     {
       id: 'nova_pulse',
-      name: 'Bumper Shock Ring',
+      name: 'Shockwave Nova Ring',
       tag: 'Weapon',
       tagClass: 'weapon',
       icon: '💥',
       maxLevel: 5,
       describe: (nextLv) =>
         nextLv === 1
-          ? 'Installs a glowing bumper ring that periodically blasts viruses & clears red enemy globs.'
-          : `Shock Ring Lv ${nextLv}: Bigger blast radius and quicker recharge.`,
+          ? 'Installs a golden shock ring that blasts nearby viruses, clears red globs, & heals +2 HP per blocked shot!'
+          : `Shockwave Nova Lv ${nextLv}: Massive double-ring blast, huge knockback, wider radius & faster recharge!`,
     },
     {
       id: 'hull_plating',
@@ -397,7 +400,7 @@
       tagClass: '',
       icon: '🛡️',
       maxLevel: 6,
-      describe: () => 'Bolts steel armor plates onto your UFO: +30 Max HP & heals +45 HP now.',
+      describe: (nextLv) => `Bolts steel armor plates: +35 Max HP, heals +55 HP now, & passive +${(nextLv * 1.5).toFixed(1)} HP/s shield regen!`,
     },
     {
       id: 'overclock',
@@ -406,35 +409,35 @@
       tagClass: '',
       icon: '🔥',
       maxLevel: 6,
-      describe: () => '+22% damage for all your UFO weapons and +8% Critical Strike chance.',
+      describe: () => 'Ignites a glowing Turbo Core: +25% ALL weapon damage & +10% Critical Strike chance (2× Crit DMG)!',
     },
     {
       id: 'thrusters',
-      name: 'Twin Booster Bells',
+      name: 'Afterburner Boosters',
       tag: 'Mobility',
       tagClass: '',
       icon: '💨',
       maxLevel: 5,
-      describe: () => 'Adds oversized cartoon thrusters: +13% flight speed & -16% Dash cooldown.',
+      describe: (nextLv) => `Oversized booster bells: +15% flight speed, -18% Dash CD, & Dash blasts enemies you phase through (${30 + nextLv * 22} DMG)!`,
     },
     {
       id: 'cryo_rounds',
-      name: 'Frost Crystal Fins',
+      name: 'Frost Shatter Fins',
       tag: 'Utility',
       tagClass: '',
       icon: '❄️',
       maxLevel: 4,
       describe: (nextLv) =>
-        `Adds icy fins to your saucer — your hits chill & slow viruses by ${Math.min(55, 18 + nextLv * 10)}%.`,
+        `Icy crystal fins freeze viruses (${Math.min(60, 25 + nextLv * 9)}% slow), amplify ALL damage taken by +${12 + nextLv * 7}%, & shatter on death!`,
     },
     {
       id: 'magnet_core',
-      name: 'Horseshoe Magnet',
+      name: 'Overcharge Magnet',
       tag: 'Utility',
       tagClass: '',
       icon: '🧲',
       maxLevel: 5,
-      describe: () => 'Mounts a giant magnet on your UFO: +45% orb pull radius & +15% Team XP.',
+      describe: () => 'Giant magnet: +50% orb pull, +18% Team XP, & every 8 orbs heals +4 HP and surges fire rate!',
     },
     {
       id: 'tether_beam',
@@ -1393,6 +1396,9 @@
       linkDmgBoost: 0,
       linkCount: 0,
       linkHealFxTimer: 0,
+      timeSinceHurt: 0,
+      magOrbs: 0,
+      magSurgeTimer: 0,
       fireTimer: 0,
       railTimer: 2.0,
       missileTimer: 2.0,
@@ -2144,7 +2150,11 @@
         e.sniperLock ? Math.round(e.sniperLock.angle * 100) / 100 : (e.chargeTelegraph && !e.isBoss ? Math.round(e.chargeTelegraph.angle * 100) / 100 : null),
         e.sniperLock ? Math.round(clamp(1 - e.sniperLock.timer / Math.max(0.01, e.sniperLock.maxTimer), 0, 1) * 100) / 100 : 0,
       ]),
-      bl: state.bullets.slice(0, 65).map((b) => [nx(b.x), ny(b.y), Math.round(b.radius), b.color, b.kind === 'missile' ? 1 : 0]),
+      bl: state.bullets.slice(0, 65).map((b) => [
+        nx(b.x), ny(b.y), Math.round(b.radius), b.color,
+        b.kind === 'missile' ? 1 : 0,
+        Math.round(Math.atan2(b.vy || 0, b.vx || 1) * 100) / 100,
+      ]),
       eb: state.enemyBullets.slice(0, 60).map((b) => [nx(b.x), ny(b.y), Math.round(b.radius), b.color, b.bouncy ? 1 : 0, b.unblockable ? 1 : 0]),
       pk: state.pickups.slice(0, 60).map((pk) => [pk.kind === 'xp' ? 0 : 1, nx(pk.x), ny(pk.y), pk.pulling ? 1 : 0, pk.tier || 1]),
       bm: state.beams.slice(0, 14).map((b) => [
@@ -2154,6 +2164,11 @@
         Math.round(clamp(b.life / Math.max(0.01, b.maxLife), 0, 1) * 100) / 100,
         b.tx !== undefined && b.tx !== null ? nx(b.tx) : null,
         b.ty !== undefined && b.ty !== null ? ny(b.ty) : null,
+      ]),
+      nv: state.novas.filter((n) => n.maxR >= 50).slice(0, 10).map((n) => [
+        nx(n.x), ny(n.y), Math.round(n.r), Math.round(n.maxR), n.color,
+        Math.round(clamp(n.life / Math.max(0.01, n.maxLife), 0, 1) * 100) / 100,
+        n.isBigNova ? 1 : 0,
       ]),
     };
   }
@@ -2287,6 +2302,7 @@
       radius: arr[2],
       color: arr[3],
       kind: arr[4] ? 'missile' : 'pulse',
+      ang: arr[5] !== undefined ? arr[5] : 0,
     }));
 
     state.enemyBullets = s.eb.map((arr) => ({
@@ -2322,6 +2338,19 @@
       tx: arr[8] !== null && arr[8] !== undefined ? arr[8] * W : null,
       ty: arr[9] !== null && arr[9] !== undefined ? arr[9] * H : null,
     }));
+
+    if (s.nv) {
+      state.novas = s.nv.map((arr) => ({
+        x: arr[0] * W,
+        y: arr[1] * H,
+        r: arr[2],
+        maxR: arr[3],
+        color: arr[4],
+        life: arr[5],
+        maxLife: 1,
+        isBigNova: Boolean(arr[6]),
+      }));
+    }
 
     if (s.b) {
       renderBossBarUI(state.wave, s.b.n, s.b.h, s.b.m, s.b.ph);
@@ -2362,9 +2391,9 @@
     const oc = p ? (p.upgrades.overclock || 0) : 0;
     const ap = p ? (p.upgrades.apex_power || 0) : 0;
     const linkBoost = p ? (p.linkDmgBoost || 0) : 0;
-    const mult = (1 + oc * 0.22 + ap * 0.1) * (1 + linkBoost);
-    const isCrit = Math.random() < Math.min(0.75, oc * 0.08 + ap * 0.025);
-    const dmg = Math.round(base * mult * (isCrit ? 1.8 : 1));
+    const mult = (1 + oc * 0.25 + ap * 0.1) * (1 + linkBoost);
+    const isCrit = Math.random() < Math.min(0.80, oc * 0.10 + ap * 0.025);
+    const dmg = Math.round(base * mult * (isCrit ? 2.0 : 1));
     return { dmg, isCrit };
   }
 
@@ -2624,9 +2653,9 @@
       corona:  { r: 18, hp: 38,  sp: 90,  rotSp: 1.1,  xp: 16, tier: 1, sc: 35,  dmg: 18, col: '#e11d48' },
       microbe: { r: 12, hp: 20,  sp: 150, rotSp: 2.5,  xp: 11, tier: 1, sc: 20,  dmg: 14, col: '#a3e635' },
       mitosis: { r: 22, hp: 60,  sp: 72,  rotSp: 0.9,  xp: 32, tier: 2, sc: 55,  dmg: 20, col: '#84cc16' },
-      shooter: { r: 20, hp: 56,  sp: 78,  rotSp: -1.4, xp: 38, tier: 2, sc: 65,  dmg: 19, col: '#ea580c' },
+      shooter: { r: 20, hp: 56,  sp: 96,  rotSp: -1.4, xp: 38, tier: 2, sc: 65,  dmg: 19, col: '#ea580c' },
       capsid:  { r: 29, hp: 165, sp: 60,  rotSp: 0.5,  xp: 84, tier: 3, sc: 130, dmg: 28, col: '#9333ea' },
-      sniper:  { r: 20, hp: 72,  sp: 72,  rotSp: 0.7,  xp: 66, tier: 3, sc: 110, dmg: 26, col: '#ec4899' },
+      sniper:  { r: 20, hp: 72,  sp: 84,  rotSp: 0.7,  xp: 66, tier: 3, sc: 110, dmg: 26, col: '#ec4899' },
       charger: { r: 24, hp: 115, sp: 88,  rotSp: 1.6,  xp: 74, tier: 3, sc: 120, dmg: 30, col: '#f59e0b' },
     };
     const d = defs[type];
@@ -2646,6 +2675,7 @@
       maxHp: Math.round(d.hp * hpScale * eliteHpMult),
       speed: d.sp * speedScale * eliteSpMult,
       isElite,
+      strafeDir: Math.random() < 0.5 ? 1 : -1,
       fireTimer: type === 'shooter' ? rand(0.9, 1.9) : type === 'sniper' ? rand(1.4, 2.4) : 0,
       sniperLock: null,
       chargeTimer: type === 'charger' ? rand(1.6, 2.8) : 0,
@@ -2662,6 +2692,8 @@
       color: isElite ? pl.boss.color : d.col,
       hitFlash: 0,
       chillTimer: 0,
+      chillLv: 0,
+      chillOwner: null,
     });
   }
 
@@ -2745,14 +2777,36 @@
     bossBarWrap.classList.remove('hidden');
   }
 
+  function spawnBossAdds(boss, count, promoteOneElite = false) {
+    const tier = boss ? (boss.tier || 1) : Math.max(1, Math.ceil(state.wave / 10));
+    const liveAdds = state.enemies.filter((e) => !e.isBoss && !e.dying).length;
+    const toSpawn = Math.max(0, Math.min(count, 10 - liveAdds));
+    const pool = tier >= 5
+      ? ['corona', 'shooter', 'sniper', 'charger', 'mitosis']
+      : tier >= 3
+        ? ['corona', 'shooter', 'mitosis', 'sniper']
+        : ['corona', 'shooter', 'mitosis'];
+    for (let i = 0; i < toSpawn; i++) {
+      const ang = (i / Math.max(1, toSpawn)) * Math.PI * 2 + rand(-0.35, 0.35);
+      const distR = rand(150, 230);
+      const ax = clamp((boss ? boss.x : W * 0.5) + Math.cos(ang) * distR, 44, W - 44);
+      const ay = clamp(Math.max(95, (boss ? boss.y : 145) + Math.sin(ang) * distR * 0.65), 60, H - 60);
+      const kind = pool[i % pool.length];
+      const elite = Boolean(promoteOneElite && i === 0 && tier >= 3);
+      spawnEnemy(kind, { x: ax, y: ay }, elite);
+      state.novas.push({ x: ax, y: ay, r: 6, maxR: 38, color: elite ? '#fde047' : '#fb7185', life: 0.28, maxLife: 0.28 });
+      spawnParticles(ax, ay, elite ? '#fde047' : '#fb7185', 6, 130, 3.2, 'star');
+    }
+  }
+
   function spawnBoss(bossWave) {
     const tier = clamp(Math.floor(bossWave / 10), 1, 10);
     const pl = PLANETS[tier - 1] || PLANETS[0];
     const prof = pl.boss;
     const name = prof.name;
-    // Much higher Boss HP scaling (24k -> ~973k solo, x 1.85..4.40 in 2P–5P co-op) so every Boss is an epic 3-phase battle!
-    const coopScale = 1 + Math.max(0, state.players.length - 1) * 0.85;
-    const baseBossHp = 24000 + (tier - 1) * 32000 + Math.pow(tier - 1, 2.0) * 6800 + (tier === 10 ? 110000 : 0);
+    // Balanced raid Boss HP (15.5k -> ~631k solo, x 1.68..3.72 in 2P–5P co-op): epic 3-phase fights without feeling spongy!
+    const coopScale = 1 + Math.max(0, state.players.length - 1) * 0.68;
+    const baseBossHp = 15500 + (tier - 1) * 21000 + Math.pow(tier - 1, 2.0) * 4400 + (tier === 10 ? 70000 : 0);
     const maxHp = Math.round(baseBossHp * coopScale);
 
     state.hazards = [];
@@ -2789,11 +2843,14 @@
       meteorQueue: [],
       xp: 0, score: 2500 * tier, damage: 34 + tier * 4,
       color: prof.color,
-      hitFlash: 0, chillTimer: 0,
+      hitFlash: 0, chillTimer: 0, chillLv: 0, chillOwner: null,
     };
 
     state.enemies.push(boss);
     updateBossBar(boss);
+    // Spawn a fresh escort pack of adds whenever a new Boss Wave arrives!
+    const addCount = 3 + Math.min(2, Math.floor(tier / 4));
+    spawnBossAdds(boss, addCount, tier >= 4);
   }
 
   function updateBossBar(boss) {
@@ -2809,7 +2866,7 @@
   // ---- Harder Team Leveling -> PERSONAL Upgrade Drafts (Separate from Waves!) ----
   function addTeamXp(amount) {
     const maxMag = Math.max(0, ...state.players.map((p) => p.upgrades.magnet_core || 0));
-    const mult = 1 + maxMag * 0.15;
+    const mult = 1 + maxMag * 0.18;
     state.xp += amount * mult;
 
     while (state.xp >= state.xpNeeded) {
@@ -3056,8 +3113,8 @@
     entry.picked = true;
 
     if (u.id === 'hull_plating') {
-      p.maxHp += 30;
-      if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 45);
+      p.maxHp += 35;
+      if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 55);
     } else if (u.id === 'apex_hull') {
       p.maxHp += 20;
       if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 65);
@@ -3126,22 +3183,25 @@
   function firePulseCannon(p) {
     const lv = p.upgrades.pulse_cannon || 1;
     const count = lv;
-    const spread = count === 1 ? 0 : Math.min(0.46, (count - 1) * 0.11);
-    const speed = 660;
-    const baseDmg = 13 + lv * 3;
+    const spread = count === 1 ? 0 : Math.min(0.44, (count - 1) * 0.105);
+    const speed = 740;
+    const baseDmg = 16 + lv * 5;
+    const midIdx = Math.floor(count / 2);
 
     for (let i = 0; i < count; i++) {
       const t = count === 1 ? 0 : i / (count - 1) - 0.5;
       const ang = p.angle + t * spread;
+      const isCenterHeavy = lv >= 4 && i === midIdx;
       state.bullets.push({
         kind: 'pulse',
         ownerId: p.id,
-        x: p.x + Math.cos(ang) * 20,
-        y: p.y + Math.sin(ang) * 20,
+        x: p.x + Math.cos(ang) * 22,
+        y: p.y + Math.sin(ang) * 22,
         vx: Math.cos(ang) * speed,
         vy: Math.sin(ang) * speed,
-        radius: 5,
-        damage: baseDmg,
+        radius: isCenterHeavy ? 7 : 5 + Math.min(1.5, (lv - 1) * 0.35),
+        damage: isCenterHeavy ? Math.round(baseDmg * 1.25) : baseDmg,
+        pierce: isCenterHeavy ? 1 : 0,
         color: p.glow,
         life: 1.05,
       });
@@ -3208,23 +3268,26 @@
 
   function fireHomingMissiles(p) {
     const lv = p.upgrades.homing_missiles;
-    for (let i = 0; i < lv + 1; i++) {
-      const ang = p.angle + rand(-0.9, 0.9);
+    const count = lv + 1;
+    for (let i = 0; i < count; i++) {
+      const fan = count === 1 ? 0 : (i / (count - 1) - 0.5) * 1.45;
+      const ang = p.angle + fan + rand(-0.14, 0.14);
       state.bullets.push({
         kind: 'missile',
         ownerId: p.id,
-        x: p.x + Math.cos(ang) * 16,
-        y: p.y + Math.sin(ang) * 16,
-        vx: Math.cos(ang) * 260,
-        vy: Math.sin(ang) * 260,
-        speed: 420 + lv * 22,
-        radius: 6.5,
-        damage: 24 + lv * 10,
-        color: '#fde047',
-        life: 3.0,
+        x: p.x + Math.cos(ang) * 18,
+        y: p.y + Math.sin(ang) * 18,
+        vx: Math.cos(ang) * 320,
+        vy: Math.sin(ang) * 320,
+        speed: 480 + lv * 32,
+        radius: 8,
+        damage: 36 + lv * 16,
+        splashR: 52 + lv * 10,
+        color: '#fb923c',
+        life: 3.2,
       });
     }
-    p.fireKick = 0.09;
+    p.fireKick = 0.11;
     SFX.missile();
   }
 
@@ -3233,11 +3296,11 @@
     const hitSet = new Set();
     let curX = p.x;
     let curY = p.y;
-    const baseDmg = 22 + lv * 9;
+    const baseDmg = 34 + lv * 16;
 
-    for (let j = 0; j < lv + 2; j++) {
+    for (let j = 0; j < lv + 3; j++) {
       let best = null;
-      let bestD = j === 0 ? 310 : 210;
+      let bestD = j === 0 ? 390 : 275;
       for (const e of state.enemies) {
         if (hitSet.has(e) || e.hp <= 0 || e.dying) continue;
         const d = dist(curX, curY, e.x, e.y);
@@ -3245,11 +3308,22 @@
       }
       if (!best) break;
       hitSet.add(best);
+      const isOverload = best.chillTimer > 0;
+      const zapDmg = isOverload ? Math.round(baseDmg * 1.25) : baseDmg;
       state.beams.push({
         x1: curX, y1: curY, x2: best.x, y2: best.y,
-        width: 4, color: '#fde047', jagged: true, life: 0.16, maxLife: 0.16,
+        width: 5.5 + lv * 0.9,
+        color: isOverload ? '#7dd3fc' : '#fde047',
+        jagged: true,
+        life: 0.24,
+        maxLife: 0.24,
       });
-      damageEnemy(best, baseDmg, '#fde047', p);
+      spawnParticles(best.x, best.y, '#fef08a', 6, 190, 3.6, 'star');
+      if (!best.isBoss) {
+        best.vx *= 0.6;
+        best.vy *= 0.6;
+      }
+      damageEnemy(best, zapDmg, '#fde047', p, best.x, best.y);
       curX = best.x;
       curY = best.y;
     }
@@ -3258,9 +3332,13 @@
 
   function triggerNovaPulse(p) {
     const lv = p.upgrades.nova_pulse;
-    const maxR = 145 + lv * 35;
-    const baseDmg = 26 + lv * 14;
-    state.novas.push({ x: p.x, y: p.y, r: 18, maxR, color: p.glow, life: 0.36, maxLife: 0.36 });
+    const maxR = 165 + lv * 40;
+    const baseDmg = 48 + lv * 26;
+    // Massive Double-Ring Shockwave Nova!
+    state.novas.push({ x: p.x, y: p.y, r: 18, maxR, color: '#fde047', life: 0.42, maxLife: 0.42, isBigNova: true });
+    state.novas.push({ x: p.x, y: p.y, r: 8, maxR: Math.round(maxR * 0.72), color: p.glow, life: 0.34, maxLife: 0.34, isBigNova: true });
+    spawnParticles(p.x, p.y, '#fde047', 14, 240, 4.2, 'star');
+    state.shake = Math.max(state.shake, 5 + lv * 0.8);
 
     let blockedCount = 0;
     for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
@@ -3273,9 +3351,11 @@
       }
     }
     if (blockedCount > 0) {
-      p.shieldFlash = 0.36;
-      state.novas.push({ x: p.x, y: p.y, r: 24, maxR: 54, color: '#7dd3fc', life: 0.25, maxLife: 0.25 });
-      spawnFloatText(p.x, p.y - 38, blockedCount > 1 ? `SHIELDED x${blockedCount}!` : 'SHIELDED!', '#7dd3fc');
+      const healAmt = Math.min(10, blockedCount * 2);
+      p.hp = Math.min(p.maxHp, p.hp + healAmt);
+      p.shieldFlash = 0.4;
+      state.novas.push({ x: p.x, y: p.y, r: 24, maxR: 60, color: '#7dd3fc', life: 0.25, maxLife: 0.25 });
+      spawnFloatText(p.x, p.y - 38, `SHIELDED x${blockedCount} (+${healAmt} HP)`, '#7dd3fc');
       SFX.shield();
     }
     for (let i = state.enemies.length - 1; i >= 0; i--) {
@@ -3283,10 +3363,10 @@
       if (e.dying) continue;
       const d = dist(p.x, p.y, e.x, e.y);
       if (d <= maxR + e.radius) {
-        damageEnemy(e, baseDmg, p.glow, p);
+        damageEnemy(e, baseDmg, '#fde047', p, e.x, e.y);
         if (!e.isBoss && d > 1) {
-          e.vx += ((e.x - p.x) / d) * 210;
-          e.vy += ((e.y - p.y) / d) * 210;
+          e.vx += ((e.x - p.x) / d) * 310;
+          e.vy += ((e.y - p.y) / d) * 310;
         }
       }
     }
@@ -3305,7 +3385,7 @@
     state.shake = 16;
 
     // Gentle shockwave push so players see the phase transformation clearly
-    state.novas.push({ x: e.x, y: e.y, r: 30, maxR: 260, color: nextPhase === 3 ? '#ef4444' : '#fde047', life: 0.55, maxLife: 0.55 });
+    state.novas.push({ x: e.x, y: e.y, r: 30, maxR: 260, color: nextPhase === 3 ? '#ef4444' : '#fde047', life: 0.55, maxLife: 0.55, isBigNova: true });
     spawnCartoonBurst(e.x, e.y, nextPhase === 3 ? '#fde047' : '#fb7185', true);
     for (const pl of state.players) {
       if (pl.downed) continue;
@@ -3315,6 +3395,9 @@
         pl.vy += ((pl.y - e.y) / d) * 320;
       }
     }
+
+    // Spawn fresh Boss Phase Reinforcement Adds on Phase 2 & Phase 3!
+    spawnBossAdds(e, 3, nextPhase === 3);
 
     const planet = PLANETS[clamp((e.tier || 1) - 1, 0, PLANETS.length - 1)] || PLANETS[0];
     const prof = planet.boss;
@@ -3338,10 +3421,16 @@
 
     let { dmg, isCrit } = rollPlayerDamage(sourcePlayer, baseDmg);
 
+    // Frost Shatter Vulnerability: Chilled enemies take +(12 + cryoLv*7)% bonus damage from ALL team hits!
+    if (e.chillTimer > 0 && (e.chillLv || 0) > 0) {
+      const brittleMult = 1 + 0.12 + e.chillLv * 0.07;
+      dmg = Math.round(dmg * brittleMult);
+    }
+
     // Boss burst-armor cap so bosses are real epic battles (Dome Railgun punches extra hard!)
     if (e.isBoss) {
-      const capPct = isHeavyRail ? 0.022 : 0.012;
-      const maxHit = Math.max(isHeavyRail ? 95 : 45, Math.round(e.maxHp * capPct));
+      const capPct = isHeavyRail ? 0.025 : 0.014;
+      const maxHit = Math.max(isHeavyRail ? 105 : 48, Math.round(e.maxHp * capPct));
       dmg = Math.min(dmg, maxHit);
     }
 
@@ -3357,12 +3446,12 @@
       x: ix,
       y: iy,
       r: 3,
-      maxR: isCrit ? 30 : e.isBoss ? 24 : 18,
+      maxR: isCrit ? 34 : e.isBoss ? 24 : 18,
       color: isCrit ? '#fde047' : color,
       life: 0.14,
       maxLife: 0.14,
     });
-    spawnParticles(ix, iy, isCrit ? '#fde047' : color, isCrit ? 6 : 3, isCrit ? 190 : 135, isCrit ? 3.8 : 2.6, 'star');
+    spawnParticles(ix, iy, isCrit ? '#fde047' : color, isCrit ? 8 : 3, isCrit ? 210 : 135, isCrit ? 4.2 : 2.6, 'star');
 
     // Subtle cartoon knockback nudge so enemies visibly react when hit
     if (sourcePlayer && !e.isBoss && !e.type.startsWith('asteroid') && !e.charging) {
@@ -3374,9 +3463,12 @@
 
     if (sourcePlayer) {
       sourcePlayer.damage += dealt;
-      if ((sourcePlayer.upgrades.cryo_rounds || 0) > 0) {
-        e.chillTimer = 2.2;
-        e.chillPower = Math.min(0.55, 0.18 + sourcePlayer.upgrades.cryo_rounds * 0.1);
+      const cryoLv = sourcePlayer.upgrades.cryo_rounds || 0;
+      if (cryoLv > 0) {
+        e.chillTimer = 3.0;
+        e.chillLv = Math.max(e.chillLv || 0, cryoLv);
+        e.chillOwner = sourcePlayer;
+        e.chillPower = Math.min(0.60, 0.25 + cryoLv * 0.09);
       }
     }
 
@@ -3541,6 +3633,28 @@
       spawnEnemy('microbe', { x: e.x + rand(-10, 10), y: e.y + rand(-10, 10) });
     }
 
+    // Frost Shatter Explosion: chilled viruses burst in an icy nova that damages & chills nearby viruses!
+    if (!e.isBoss && e.chillTimer > 0 && (e.chillLv || 0) > 0 && !e._shattered) {
+      e._shattered = true;
+      const cLv = e.chillLv;
+      const shatterR = 65 + cLv * 12;
+      const shatterDmg = 28 + cLv * 14;
+      state.novas.push({ x: e.x, y: e.y, r: 8, maxR: shatterR, color: '#7dd3fc', life: 0.30, maxLife: 0.30, isBigNova: true });
+      spawnParticles(e.x, e.y, '#bae6fd', 12, 220, 4, 'star');
+      spawnFloatText(e.x, e.y - 24, 'SHATTER!', '#7dd3fc');
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const o = state.enemies[i];
+        if (!o || o === e || o.dying || o.hp <= 0) continue;
+        if (dist(e.x, e.y, o.x, o.y) <= shatterR + o.radius) {
+          o.chillTimer = Math.max(o.chillTimer || 0, 2.5);
+          o.chillLv = Math.max(o.chillLv || 0, cLv);
+          o.chillPower = Math.max(o.chillPower || 0, Math.min(0.60, 0.25 + cLv * 0.09));
+          o.chillOwner = o.chillOwner || e.chillOwner;
+          damageEnemy(o, shatterDmg, '#7dd3fc', e.chillOwner || null, o.x, o.y);
+        }
+      }
+    }
+
     if (e.isBoss) {
       finishBossDeath(e);
       return;
@@ -3601,11 +3715,13 @@
     }
     if (p.invuln > 0) return;
 
-    // Armor plating gives visual shield absorption + up to 35% reduction (strong, but never makes you immortal at Lv40+!)
+    p.timeSinceHurt = 0;
+
+    // Armor plating gives visual shield absorption + up to 38% reduction + passive shield regen after avoiding hits!
     const armorLv = p.upgrades.hull_plating || 0;
     let finalAmt = amount;
     if (armorLv > 0) {
-      const reduced = Math.max(6, Math.round(amount * Math.max(0.65, 1 - armorLv * 0.06)));
+      const reduced = Math.max(6, Math.round(amount * Math.max(0.62, 1 - armorLv * 0.065)));
       const saved = amount - reduced;
       finalAmt = reduced;
       p.shieldFlash = 0.32;
@@ -3874,10 +3990,19 @@
       if (p.dashInvuln > 0) p.dashInvuln = Math.max(0, p.dashInvuln - dt);
       if (p._dodgeFxCd > 0) p._dodgeFxCd = Math.max(0, p._dodgeFxCd - dt);
       if (p.linkHealFxTimer > 0) p.linkHealFxTimer = Math.max(0, p.linkHealFxTimer - dt);
+      if (p.magSurgeTimer > 0) p.magSurgeTimer = Math.max(0, p.magSurgeTimer - dt);
+      p.timeSinceHurt = (p.timeSinceHurt || 0) + dt;
 
-      const hasteMult = Math.pow(0.93, p.upgrades.apex_haste || 0);
-      const speedBoost = 1 + (p.upgrades.thrusters || 0) * 0.13;
-      const dashCdMax = Math.max(1.0, 3.0 * Math.pow(0.84, p.upgrades.thrusters || 0) * hasteMult);
+      // Armor Passive Shield Regen: regenerates +1.5 HP/s per level after avoiding hits for 3.5s!
+      const armorLv = p.upgrades.hull_plating || 0;
+      if (armorLv > 0 && !p.downed && p.timeSinceHurt >= 3.5 && p.hp < p.maxHp) {
+        p.hp = Math.min(p.maxHp, p.hp + armorLv * 1.5 * dt);
+      }
+
+      const magHaste = p.magSurgeTimer > 0 ? 0.88 : 1;
+      const hasteMult = Math.pow(0.93, p.upgrades.apex_haste || 0) * magHaste;
+      const speedBoost = 1 + (p.upgrades.thrusters || 0) * 0.15;
+      const dashCdMax = Math.max(0.85, 3.0 * Math.pow(0.82, p.upgrades.thrusters || 0) * hasteMult);
 
       if (p.downed) {
         const helper = state.players.find((o) => o !== p && !o.downed && dist(p.x, p.y, o.x, o.y) < 78);
@@ -4004,10 +4129,10 @@
         }
       }
 
-      // Personal Weapons (scaled by Apex Haste!)
+      // Personal Weapons (scaled by Apex Haste & Magnet Surge!)
       const hasLiveEnemies = state.enemies.some((e) => !e.dying);
       p.fireTimer -= dt;
-      const pulseInterval = Math.max(0.085, (0.24 - ((p.upgrades.pulse_cannon || 1) - 1) * 0.025) * hasteMult);
+      const pulseInterval = Math.max(0.08, (0.23 - ((p.upgrades.pulse_cannon || 1) - 1) * 0.025) * hasteMult);
       if (((state.autoFire && hasLiveEnemies) || inp.fire) && p.fireTimer <= 0) {
         firePulseCannon(p);
         p.fireTimer = pulseInterval;
@@ -4025,7 +4150,7 @@
         p.missileTimer -= dt;
         if (p.missileTimer <= 0 && hasLiveEnemies) {
           fireHomingMissiles(p);
-          p.missileTimer = Math.max(0.9, (2.7 - p.upgrades.homing_missiles * 0.25) * hasteMult);
+          p.missileTimer = Math.max(0.75, (2.35 - p.upgrades.homing_missiles * 0.24) * hasteMult);
         }
       }
 
@@ -4033,7 +4158,7 @@
         p.teslaTimer -= dt;
         if (p.teslaTimer <= 0 && hasLiveEnemies) {
           fireChainLightning(p);
-          p.teslaTimer = Math.max(0.55, (1.85 - p.upgrades.chain_lightning * 0.18) * hasteMult);
+          p.teslaTimer = Math.max(0.45, (1.55 - p.upgrades.chain_lightning * 0.16) * hasteMult);
         }
       }
 
@@ -4041,17 +4166,17 @@
         p.novaTimer -= dt;
         if (p.novaTimer <= 0) {
           triggerNovaPulse(p);
-          p.novaTimer = Math.max(2.0, (5.4 - p.upgrades.nova_pulse * 0.5) * hasteMult);
+          p.novaTimer = Math.max(1.75, (4.4 - p.upgrades.nova_pulse * 0.45) * hasteMult);
         }
       }
 
-      // UPGRADED Super Star-Saws at exact 40% orbit radius (116px) — DOUBLED star count (6..14)!
+      // Balanced Super Star-Saws at exact 40% orbit radius (116px) — halved star count (3..7)!
       if (p.upgrades.orbital_blades > 0) {
         const orbLv = p.upgrades.orbital_blades;
         const orbRadius = STAR_SAW_RADIUS;
-        const orbCount = (orbLv + 2) * 2; // 6, 8, 10, 12, 14 supercharged razor star-saws!
-        const sawHitR = 20 + orbLv * 1.3;
-        p.orbitAngle += (2.9 + orbLv * 0.42) * dt;
+        const orbCount = orbLv + 2; // 3, 4, 5, 6, 7 supercharged razor star-saws!
+        const sawHitR = 19 + orbLv * 1.2;
+        p.orbitAngle += (2.8 + orbLv * 0.40) * dt;
         for (let k = 0; k < orbCount; k++) {
           const oa = p.orbitAngle + (k / orbCount) * Math.PI * 2;
           const ox = p.x + Math.cos(oa) * orbRadius;
@@ -4060,18 +4185,18 @@
             const e = state.enemies[i];
             if (e.dying) continue;
             if (dist(ox, oy, e.x, e.y) < e.radius + sawHitR) {
-              if (!e._orbCd || state.time - e._orbCd > 0.13) {
+              if (!e._orbCd || state.time - e._orbCd > 0.15) {
                 e._orbCd = state.time;
                 const hitX = (ox + e.x) * 0.5;
                 const hitY = (oy + e.y) * 0.5;
                 state.novas.push({
-                  x: hitX, y: hitY, r: 6, maxR: 40,
+                  x: hitX, y: hitY, r: 6, maxR: 38,
                   color: '#fde047', life: 0.2, maxLife: 0.2,
                 });
-                spawnParticles(hitX, hitY, '#fde047', 8, 225, 4.4, 'star');
-                spawnParticles(hitX, hitY, '#ffffff', 4, 150, 5.5, 'puff');
+                spawnParticles(hitX, hitY, '#fde047', 7, 215, 4.2, 'star');
+                spawnParticles(hitX, hitY, '#ffffff', 3, 145, 5.0, 'puff');
                 SFX.slice();
-                damageEnemy(e, 28 + orbLv * 14, '#fde047', p, hitX, hitY);
+                damageEnemy(e, 24 + orbLv * 12, '#fde047', p, hitX, hitY);
               }
             }
           }
@@ -4187,16 +4312,27 @@
       if (b.life <= 0) { state.bullets.splice(i, 1); continue; }
 
       if (b.kind === 'missile') {
-        const target = findNearestEnemy(b.x, b.y, 650);
+        const target = findNearestEnemy(b.x, b.y, 760);
         if (target) {
           const desired = Math.atan2(target.y - b.y, target.x - b.x);
           const cur = Math.atan2(b.vy, b.vx);
           let diff = desired - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const nextAng = cur + clamp(diff, -5.5 * dt, 5.5 * dt);
+          const nextAng = cur + clamp(diff, -8.5 * dt, 8.5 * dt);
           b.vx = Math.cos(nextAng) * b.speed;
           b.vy = Math.sin(nextAng) * b.speed;
+        }
+        // Subtle rocket smoke puff trail
+        if (Math.random() < dt * 24) {
+          state.particles.push({
+            x: b.x - (b.vx / (b.speed || 400)) * 9,
+            y: b.y - (b.vy / (b.speed || 400)) * 9,
+            vx: rand(-24, 24), vy: rand(-24, 24),
+            life: 0.24, maxLife: 0.24,
+            color: Math.random() < 0.45 ? '#fb923c' : '#cbd5e1',
+            size: rand(2.5, 4.2), kind: 'puff',
+          });
         }
       }
 
@@ -4210,12 +4346,35 @@
       for (let j = state.enemies.length - 1; j >= 0; j--) {
         const e = state.enemies[j];
         if (e.dying) continue;
+        if (b._hitSet && b._hitSet.has(e)) continue;
         if (dist(b.x, b.y, e.x, e.y) <= b.radius + e.radius) {
           const owner = state.players.find((pl) => pl.id === b.ownerId) || null;
           damageEnemy(e, b.damage, b.color, owner, b.x, b.y);
-          spawnParticles(b.x, b.y, b.color, b.kind === 'missile' ? 8 : 5, b.kind === 'missile' ? 165 : 115, b.kind === 'missile' ? 4 : 2.8, 'puff');
-          state.bullets.splice(i, 1);
-          break;
+          if (b.kind === 'missile') {
+            // Fiery Explosive Rocket AoE Splash!
+            const sr = b.splashR || 62;
+            state.novas.push({ x: b.x, y: b.y, r: 8, maxR: sr, color: '#fb923c', life: 0.28, maxLife: 0.28, isBigNova: true });
+            spawnCartoonBurst(b.x, b.y, '#f97316', false);
+            for (let k = state.enemies.length - 1; k >= 0; k--) {
+              const o = state.enemies[k];
+              if (!o || o === e || o.dying || o.hp <= 0) continue;
+              if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
+                damageEnemy(o, Math.round(b.damage * 0.65), '#fb923c', owner, o.x, o.y);
+              }
+            }
+            state.bullets.splice(i, 1);
+            break;
+          } else {
+            spawnParticles(b.x, b.y, b.color, 5, 115, 2.8, 'puff');
+            if ((b.pierce || 0) > 0) {
+              b.pierce -= 1;
+              if (!b._hitSet) b._hitSet = new Set();
+              b._hitSet.add(e);
+            } else {
+              state.bullets.splice(i, 1);
+              break;
+            }
+          }
         }
       }
     }
@@ -4351,10 +4510,36 @@
               e.fireTimer = Math.max(1.8, 3.1 - state.wave * 0.015);
             }
           } else {
-            const desiredSp = d > 360 ? e.speed : d < 240 ? -e.speed * 0.7 : 0;
-            const strafe = ang + Math.PI * 0.5;
-            e.vx += (Math.cos(ang) * desiredSp + Math.cos(strafe) * e.speed * 0.45 - e.vx) * dt * 3;
-            e.vy += (Math.sin(ang) * desiredSp + Math.sin(strafe) * e.speed * 0.45 - e.vy) * dt * 3;
+            // Active player avoidance + edge steering so Snipers stay at safe long range!
+            let fleeX = 0;
+            let fleeY = 0;
+            for (const lp of livingPlayers) {
+              const pd = dist(e.x, e.y, lp.x, lp.y) || 1;
+              if (pd < 390) {
+                const w = Math.pow((390 - pd) / 390, 1.35) * 2.0;
+                fleeX += ((e.x - lp.x) / pd) * w;
+                fleeY += ((e.y - lp.y) / pd) * w;
+              }
+            }
+            const margin = 72;
+            if (e.x < margin) fleeX += 1.2;
+            else if (e.x > W - margin) fleeX -= 1.2;
+            if (e.y < margin + 12) fleeY += 1.2;
+            else if (e.y > H - margin) fleeY -= 1.2;
+
+            const strafe = ang + Math.PI * 0.5 * (e.strafeDir || 1);
+            let wantVx = Math.cos(strafe) * e.speed * 0.55;
+            let wantVy = Math.sin(strafe) * e.speed * 0.55;
+            const fMag = Math.hypot(fleeX, fleeY);
+            if (fMag > 0.05) {
+              wantVx += (fleeX / fMag) * e.speed * 1.25;
+              wantVy += (fleeY / fMag) * e.speed * 1.25;
+            } else if (d > 540) {
+              wantVx += Math.cos(ang) * e.speed * 0.75;
+              wantVy += Math.sin(ang) * e.speed * 0.75;
+            }
+            e.vx += (wantVx - e.vx) * dt * 4.2;
+            e.vy += (wantVy - e.vy) * dt * 4.2;
             e.fireTimer -= dt;
             const inBounds = e.x > 36 && e.x < W - 36 && e.y > 46 && e.y < H - 36;
             if (e.fireTimer <= 0 && inBounds && d < 760) {
@@ -4394,12 +4579,47 @@
             }
           }
         } else if (e.type === 'shooter') {
-          const desiredSp = d > 260 ? e.speed : d < 170 ? -e.speed * 0.6 : 0;
-          const strafe = ang + Math.PI * 0.5;
-          e.vx += (Math.cos(ang) * desiredSp + Math.cos(strafe) * e.speed * 0.55 - e.vx) * dt * 3;
-          e.vy += (Math.sin(ang) * desiredSp + Math.sin(strafe) * e.speed * 0.55 - e.vy) * dt * 3;
+          // Red Shooting Virus: actively AVOIDS & kites away from ALL nearby players while firing from range!
+          let fleeX = 0;
+          let fleeY = 0;
+          for (const lp of livingPlayers) {
+            const pd = dist(e.x, e.y, lp.x, lp.y) || 1;
+            if (pd < 360) {
+              const w = Math.pow((360 - pd) / 360, 1.25) * 2.4;
+              fleeX += ((e.x - lp.x) / pd) * w;
+              fleeY += ((e.y - lp.y) / pd) * w;
+            }
+          }
+          // Soft wall repulsion so shooters circle away from players instead of getting trapped in corners!
+          const margin = 68;
+          if (e.x < margin) fleeX += 1.35;
+          else if (e.x > W - margin) fleeX -= 1.35;
+          if (e.y < margin + 12) fleeY += 1.35;
+          else if (e.y > H - margin) fleeY -= 1.35;
+
+          const strafe = ang + Math.PI * 0.5 * (e.strafeDir || 1);
+          let wantVx = Math.cos(strafe) * e.speed * 0.65;
+          let wantVy = Math.sin(strafe) * e.speed * 0.65;
+          const offScreen = e.x < 34 || e.x > W - 34 || e.y < 48 || e.y > H - 34;
+          const fMag = Math.hypot(fleeX, fleeY);
+          if (offScreen) {
+            // Smoothly enter the arena first
+            const toCenter = Math.atan2(H * 0.5 - e.y, W * 0.5 - e.x);
+            wantVx = Math.cos(toCenter) * e.speed * 1.1;
+            wantVy = Math.sin(toCenter) * e.speed * 1.1;
+          } else if (fMag > 0.05) {
+            const evadeMult = d < 220 ? 1.45 : 1.15;
+            wantVx += (fleeX / fMag) * e.speed * evadeMult;
+            wantVy += (fleeY / fMag) * e.speed * evadeMult;
+          } else if (d > 500) {
+            wantVx += Math.cos(ang) * e.speed * 0.7;
+            wantVy += Math.sin(ang) * e.speed * 0.7;
+          }
+          e.vx += (wantVx - e.vx) * dt * 4.5;
+          e.vy += (wantVy - e.vy) * dt * 4.5;
+
           e.fireTimer -= dt;
-          if (e.fireTimer <= 0 && d < 590) {
+          if (e.fireTimer <= 0 && !offScreen && d < 640) {
             // Wave 31+ or Elites fire Unblockable purple-crimson Plague Orbs that pierce Star-Saws & Nova!
             const isPlagueOrb = e.isElite || (state.wave >= 31 && Math.random() < clamp(0.32 + (state.wave - 30) * 0.008, 0.32, 0.75));
             const bSp = isPlagueOrb ? (230 + Math.min(90, state.wave * 0.8)) : (255 + Math.min(95, state.wave * 0.9));
@@ -4420,6 +4640,13 @@
         }
         e.x += e.vx * slow * dt;
         e.y += e.vy * slow * dt;
+        if ((e.type === 'shooter' || e.type === 'sniper') && e.x > 26 && e.x < W - 26 && e.y > 40 && e.y < H - 26) {
+          e._enteredArena = true;
+        }
+        if (e._enteredArena && (e.type === 'shooter' || e.type === 'sniper')) {
+          e.x = clamp(e.x, 28, W - 28);
+          e.y = clamp(e.y, 42, H - 28);
+        }
       }
 
       // Solid Player <-> Enemy Collision (Dashing UFOs phase cleanly right through enemies & bosses!)
@@ -4431,6 +4658,17 @@
         if (d < minDist) {
           if (p.dashTimer > 0 || p.dashInvuln > 0) {
             hurtPlayer(p, 0); // Triggers throttled IMMUNE! cyan phase-dodge ring without losing dash momentum!
+            // Afterburner Boosters (thrusters): Dashing through enemies blasts them with fiery plasma!
+            const thLv = p.upgrades.thrusters || 0;
+            if (thLv > 0 && (!e._dashHitCd || state.time - e._dashHitCd > 0.3)) {
+              e._dashHitCd = state.time;
+              damageEnemy(e, 30 + thLv * 22, '#38bdf8', p, e.x, e.y);
+              spawnParticles(e.x, e.y, '#7dd3fc', 8, 220, 4, 'star');
+              if (!e.isBoss && d > 0.01) {
+                e.vx -= (dx / d) * 240;
+                e.vy -= (dy / d) * 240;
+              }
+            }
             continue;
           }
 
@@ -4516,14 +4754,14 @@
       let nearest = null;
       let bestD = Infinity;
       for (const p of livingPlayers) {
-        const pMag = superPull ? Infinity : 120 * (1 + (p.upgrades.magnet_core || 0) * 0.45);
+        const pMag = superPull ? Infinity : 120 * (1 + (p.upgrades.magnet_core || 0) * 0.50);
         const d = dist(pk.x, pk.y, p.x, p.y);
         if (d < pMag && d < bestD) { bestD = d; nearest = p; }
       }
       if (nearest) {
         pk.pulling = true;
         const ang = Math.atan2(nearest.y - pk.y, nearest.x - pk.x);
-        const pullForce = superPull ? 980 * dt * 5.2 : 540 * dt * 4.5;
+        const pullForce = superPull ? 980 * dt * 5.2 : 560 * dt * 4.6;
         pk.vx += Math.cos(ang) * pullForce;
         pk.vy += Math.sin(ang) * pullForce;
         if (bestD < nearest.radius + (superPull ? 22 : 16)) {
@@ -4539,6 +4777,18 @@
           if (pk.kind === 'xp') {
             addTeamXp(pk.value);
             if (tier >= 3) spawnFloatText(nearest.x, nearest.y - 24, `+${pk.value} XP!`, orbColor);
+            // Overcharge Magnet: every 8 XP orbs heals +4 HP, releases a magnetic pulse, & surges fire rate!
+            if ((nearest.upgrades.magnet_core || 0) > 0) {
+              nearest.magOrbs = (nearest.magOrbs || 0) + 1;
+              if (nearest.magOrbs >= 8) {
+                nearest.magOrbs = 0;
+                nearest.magSurgeTimer = 2.2;
+                nearest.hp = Math.min(nearest.maxHp, nearest.hp + 4);
+                state.novas.push({ x: nearest.x, y: nearest.y, r: 10, maxR: 82, color: '#f43f5e', life: 0.28, maxLife: 0.28, isBigNova: true });
+                spawnParticles(nearest.x, nearest.y, '#fda4af', 8, 175, 3.6, 'star');
+                spawnFloatText(nearest.x, nearest.y - 38, 'MAG SURGE! +4 HP', '#fda4af');
+              }
+            }
             SFX.xp();
           } else {
             state.players.forEach((pl) => {
@@ -5525,16 +5775,39 @@
       ctx.restore();
     }
 
-    // Novas & Absorption Rings
+    // Novas & Shockwave Rings (Shockwave Nova, Rocket Blast, Frost Shatter, Magnet Surge!)
     for (const n of state.novas) {
-      const a = n.life / n.maxLife;
-      ctx.strokeStyle = n.color;
-      ctx.globalAlpha = a * 0.9;
-      ctx.lineWidth = 5.5 * a;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
+      const a = clamp(n.life / Math.max(0.01, n.maxLife), 0, 1);
+      ctx.save();
+      if (n.isBigNova) {
+        ctx.fillStyle = n.color;
+        ctx.globalAlpha = a * 0.16;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = a * 0.65;
+        ctx.lineWidth = Math.max(2, 4.5 * a);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, Math.max(2, n.r * 0.86), 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = n.color;
+        ctx.globalAlpha = a * 0.95;
+        ctx.lineWidth = Math.max(3, 8.5 * a);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = n.color;
+        ctx.globalAlpha = a * 0.9;
+        ctx.lineWidth = 5.5 * a;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // Upgraded Co-op Plasma Link: Level-Scaled Visuals + Clear 1P / 2P Dual / 3P+ Web Origin + Heal & Damage Boost FX!
@@ -6014,7 +6287,14 @@
       ctx.save();
       ctx.globalAlpha = a;
       if (b.jagged) {
-        drawJaggedLine(b.x1, b.y1, b.x2, b.y2, b.color, b.width);
+        // High-Voltage Forked Tesla Storm Lightning!
+        ctx.globalAlpha = a * 0.4;
+        drawJaggedLine(b.x1, b.y1, b.x2, b.y2, b.color || '#fde047', (b.width || 6) * 2.1);
+        ctx.globalAlpha = a;
+        drawJaggedLine(b.x1, b.y1, b.x2, b.y2, b.color || '#fde047', b.width || 6);
+        drawJaggedLine(b.x1, b.y1, b.x2, b.y2, '#ffffff', Math.max(2, (b.width || 6) * 0.42));
+        ctx.fillStyle = '#fef9c3';
+        drawFourPointStar(b.x2, b.y2, (10 + (b.width || 6) * 0.8) * a);
       } else if (b.kind === 'rail') {
         ctx.lineCap = 'round';
         // Outer electric cyan-violet railgun aura
@@ -6248,29 +6528,70 @@
       ctx.restore();
     }
 
-    // TEAM PROJECTILES — Clean bright glowing star-bolts & retro rockets (distinct from red enemy globs!)
+    // TEAM PROJECTILES — Striped Cartoon Retro Rockets & Glowing Plasma Laser Bolts (distinct from enemy globs!)
     for (const b of state.bullets) {
+      const ang = b.vx !== undefined && b.vy !== undefined ? Math.atan2(b.vy, b.vx) : (b.ang || 0);
       ctx.save();
       ctx.translate(b.x, b.y);
-      ctx.fillStyle = b.color;
-      ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 1.6;
+      ctx.rotate(ang);
       if (b.kind === 'missile') {
+        // Flickering fiery orange-yellow rocket flame!
+        const fl = 9 + Math.sin(state.time * 48 + b.x) * 3.5;
+        ctx.fillStyle = '#f97316';
         ctx.beginPath();
-        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.moveTo(-7, -3.5);
+        ctx.lineTo(-7 - fl, 0);
+        ctx.lineTo(-7, 3.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(-7, -2);
+        ctx.lineTo(-7 - fl * 0.58, 0);
+        ctx.lineTo(-7, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Red tail fins
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-7, -4); ctx.lineTo(-10, -8); ctx.lineTo(-2, -4); ctx.closePath();
+        ctx.moveTo(-7, 4); ctx.lineTo(-10, 8); ctx.lineTo(-2, 4); ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#fff';
+
+        // White cylindrical rocket body
+        ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
-        ctx.arc(0, 0, b.radius * 0.45, 0, Math.PI * 2);
+        ctx.roundRect(-7, -4.5, 13, 9, 3);
         ctx.fill();
+        ctx.stroke();
+
+        // Pointed red rocket warhead nosecone
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(5, -4.5);
+        ctx.lineTo(13, 0);
+        ctx.lineTo(5, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else {
+        // Glowing Elongated Plasma Laser Bolt!
+        const len = Math.max(11, b.radius * 2.5);
+        const thick = Math.max(4, b.radius * 0.92);
+        ctx.fillStyle = b.color;
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.roundRect(-len * 0.55, -thick * 0.65, len, thick * 1.3, thick);
         ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(0, 0, b.radius * 0.5, 0, Math.PI * 2);
+        ctx.roundRect(-len * 0.35, -thick * 0.32, len * 0.72, thick * 0.64, thick);
         ctx.fill();
       }
       ctx.restore();
@@ -6442,21 +6763,27 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    // Visual Upgrade: Nova Bumper Ring
+    // Visual Upgrade: Pulsing Segmented Golden Shockwave Nova Ring (nova_pulse)
     if (up.nova_pulse > 0) {
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
-      ctx.lineWidth = 2.5;
+      ctx.save();
+      ctx.rotate(state.time * 1.8);
+      const nRad = 27 + Math.sin(state.time * 9) * 1.8;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+      ctx.lineWidth = 2.8 + Math.min(2, up.nova_pulse * 0.4);
+      ctx.setLineDash([10, 6]);
       ctx.beginPath();
-      ctx.arc(0, 0, 26 + Math.sin(state.time * 8) * 1.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, nRad, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
-    // Visual Upgrade: UPGRADED Super Star-Saws at Tight 40% Orbit Radius (116px) — DOUBLED count (6..14)!
+    // Visual Upgrade: Balanced Super Star-Saws at Tight 40% Orbit Radius (116px) — Halved count (3..7)!
     if (up.orbital_blades > 0) {
       const orbLv = up.orbital_blades;
       const orbRadius = STAR_SAW_RADIUS;
-      const orbCount = (orbLv + 2) * 2;
-      const bladeR = 15 + orbLv * 1.1;
+      const orbCount = orbLv + 2;
+      const bladeR = 17 + orbLv * 1.3;
 
       // Glowing plasma orbit track
       ctx.save();
@@ -6472,10 +6799,10 @@
         const oa = p.orbitAngle + (k / orbCount) * Math.PI * 2;
         // Glowing golden-plasma swoosh trail arc behind each spinning star!
         ctx.strokeStyle = orbLv >= 3 ? 'rgba(251, 191, 36, 0.52)' : 'rgba(253, 224, 71, 0.36)';
-        ctx.lineWidth = orbLv >= 3 ? 5.8 : 4.2;
+        ctx.lineWidth = orbLv >= 3 ? 6.2 : 4.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(0, 0, orbRadius, oa - 0.24, oa - 0.04);
+        ctx.arc(0, 0, orbRadius, oa - 0.32, oa - 0.04);
         ctx.stroke();
 
         const ox = Math.cos(oa) * orbRadius;
@@ -6633,58 +6960,82 @@
     ctx.rotate(tilt);
     ctx.scale(1 + bob + speedStretch + hurtSquash, 1 - bob - speedStretch * 0.5 - hurtSquash * 0.7);
 
-    // Visual Upgrade: Oversized Twin Cartoon Booster Bells (thrusters)
+    // Visual Upgrade: Oversized Twin Afterburner Booster Bells (thrusters)
     if (up.thrusters > 0) {
-      ctx.fillStyle = '#cbd5e1';
-      ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 2.4;
-      [-13, 13].forEach((bx) => {
+      const thLv = up.thrusters;
+      [-14, 14].forEach((bx) => {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.roundRect(bx - 4.5, 8, 9, 10, 3);
+        ctx.roundRect(bx - 5, 7, 10, 12, 3);
         ctx.fill();
         ctx.stroke();
-        if (thrustAmt > 0.15) {
-          ctx.fillStyle = '#fde047';
+        // Glowing thruster nozzle ring
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(bx - 3.5, 16, 7, 2.5);
+        if (thrustAmt > 0.12 || p.dashTimer > 0) {
+          const fRad = (p.dashTimer > 0 ? 7.5 : 5) + thLv * 0.45;
+          ctx.fillStyle = p.dashTimer > 0 ? '#7dd3fc' : '#f97316';
           ctx.strokeStyle = '#090d16';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(bx, 20 + rand(0, 4), p.dashTimer > 0 ? 6.5 : 4.5, 0, Math.PI * 2);
+          ctx.arc(bx, 22 + rand(0, 4), fRad, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(bx, 21 + rand(0, 2), fRad * 0.52, 0, Math.PI * 2);
+          ctx.fill();
         }
       });
     }
 
-    // Visual Upgrade: Frost Crystal Fins (cryo_rounds)
+    // Visual Upgrade: Glowing Faceted Frost Shatter Wing Fins (cryo_rounds)
     if (up.cryo_rounds > 0) {
-      ctx.fillStyle = '#7dd3fc';
-      ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 2;
+      const cLv = up.cryo_rounds;
       [-1, 1].forEach((side) => {
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(side * 19, -2);
-        ctx.lineTo(side * 29, -8);
-        ctx.lineTo(side * 25, 4);
+        ctx.moveTo(side * 18, -3);
+        ctx.lineTo(side * (31 + cLv * 1.5), -11);
+        ctx.lineTo(side * (28 + cLv), 4);
+        ctx.lineTo(side * 19, 6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        // Bright crystal ice highlight facet
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.moveTo(side * 20, -1);
+        ctx.lineTo(side * (28 + cLv), -7);
+        ctx.lineTo(side * 24, 1);
+        ctx.closePath();
+        ctx.fill();
       });
     }
 
-    // Visual Upgrade: Striped Retro Rocket Pods (homing_missiles)
+    // Visual Upgrade: Striped Explosive Rocket Pods (homing_missiles)
     if (up.homing_missiles > 0) {
-      [-21, 21].forEach((rx) => {
-        ctx.fillStyle = '#fef3c7';
+      [-23, 23].forEach((rx) => {
+        ctx.fillStyle = '#f8fafc';
         ctx.strokeStyle = '#090d16';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(rx - 4, -8, 8, 15, 4);
+        ctx.roundRect(rx - 4.5, -9, 9, 17, 4);
         ctx.fill();
         ctx.stroke();
+        // Red stripes
         ctx.fillStyle = '#ef4444';
+        ctx.fillRect(rx - 3.5, 0, 7, 3);
+        // Pointed red nosecone
         ctx.beginPath();
-        ctx.arc(rx, -7, 4, Math.PI, 0);
+        ctx.moveTo(rx - 4.5, -8);
+        ctx.lineTo(rx, -15);
+        ctx.lineTo(rx + 4.5, -8);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
       });
@@ -6706,6 +7057,22 @@
     ctx.ellipse(-4, 0, 14, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Visual Upgrade: Blazing Turbo Ray Core Reactor Glow (overclock)
+    if (up.overclock > 0) {
+      const ocPulse = 0.72 + Math.sin(state.time * 14) * 0.25;
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 146, 60, ${ocPulse.toFixed(2)})`;
+      ctx.lineWidth = 2.6 + Math.min(2.4, up.overclock * 0.4);
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 24.5, 11.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(0, 7.5, 6 + up.overclock * 0.6, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Animated Chasing Saucer Marquee Lights along rim
     const chase = Math.floor(state.time * 8 + p.slot);
     [-14, -7, 0, 7, 14].forEach((lx, i) => {
@@ -6719,27 +7086,41 @@
       ctx.stroke();
     });
 
-    // Visual Upgrade: Riveted Steel Armor Plates (hull_plating)
+    // Visual Upgrade: Chunky Riveted Steel Armor Plates (hull_plating)
     if (up.hull_plating > 0) {
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 6.2;
       ctx.beginPath();
-      ctx.arc(0, 3, 21, 0.15, Math.PI - 0.15);
+      ctx.arc(0, 3, 21.5, 0.14, Math.PI - 0.14);
       ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3.6;
+      ctx.stroke();
+      // Metallic steel rivets along armor bumper!
+      ctx.fillStyle = '#475569';
+      [0.45, 0.95, 1.57, 2.19, 2.69].forEach((ra) => {
+        ctx.beginPath();
+        ctx.arc(Math.cos(ra) * 21.5, 3 + Math.sin(ra) * 21.5 * 0.48, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
     }
 
-    // Visual Upgrade: Ray Blaster Pods along saucer front (pulse_cannon >= 2)
+    // Visual Upgrade: Plasma-Tipped Ray Blaster Pods along saucer front (pulse_cannon >= 2)
     if ((up.pulse_cannon || 1) >= 2) {
-      const pods = Math.min(4, up.pulse_cannon);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 1.8;
+      const pods = Math.min(5, up.pulse_cannon);
       for (let i = 0; i < pods; i++) {
-        const px = (i / (pods - 1) - 0.5) * 28;
+        const px = (i / (pods - 1) - 0.5) * 30;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect(px - 2.5, -12, 5, 8, 2);
+        ctx.roundRect(px - 2.6, -13, 5.2, 9, 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = p.glow;
+        ctx.beginPath();
+        ctx.arc(px, -13.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -6836,39 +7217,81 @@
     ctx.arc(-1, -1, 10, Math.PI * 1.15, Math.PI * 1.48);
     ctx.stroke();
 
-    // Visual Upgrade: Dome Laser Dish (plasma_rail)
+    // Visual Upgrade: Crystalline Dome Railgun Dish & Spire (plasma_rail)
     if (up.plasma_rail > 0) {
-      ctx.fillStyle = '#38bdf8';
+      const rPulse = 1 + Math.sin(state.time * 10) * 0.14;
+      ctx.fillStyle = '#e0f2fe';
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, -16, 4.5, 0, Math.PI * 2);
+      ctx.moveTo(-7, -14);
+      ctx.lineTo(0, -24);
+      ctx.lineTo(7, -14);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, -19, 4.4 * rPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, -19, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Visual Upgrade: Twin Tesla Antennae Coils (chain_lightning)
+    // Visual Upgrade: Live Crackling Twin Tesla Storm Coils (chain_lightning)
     if (up.chain_lightning > 0) {
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 4.2;
+      [-10, 10].forEach((ax) => {
+        ctx.beginPath();
+        ctx.moveTo(ax, -9);
+        ctx.lineTo(ax * 1.45, -22);
+        ctx.stroke();
+      });
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 2.2;
-      [-9, 9].forEach((ax) => {
+      [-10, 10].forEach((ax) => {
         ctx.beginPath();
-        ctx.moveTo(ax, -10);
-        ctx.lineTo(ax * 1.35, -20);
+        ctx.moveTo(ax, -9);
+        ctx.lineTo(ax * 1.45, -22);
         ctx.stroke();
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(ax * 1.35, -21, 3, 0, Math.PI * 2);
+        ctx.arc(ax * 1.45, -23, 3.6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       });
+      // Live crackling mini-arc jumping between the two Tesla tips!
+      if (Math.sin(state.time * 22 + p.slot) > -0.2) {
+        drawJaggedLine(-14.5, -23, 14.5, -23, '#7dd3fc', 2.2);
+      }
     }
 
-    // Visual Upgrade: Horseshoe Magnet (magnet_core)
+    // Visual Upgrade: Overcharge Horseshoe Magnet + Pulsing Magnetic Wave Arcs (magnet_core)
     if (up.magnet_core > 0) {
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 5.4;
       ctx.beginPath();
-      ctx.arc(0, 12, 5.5, 0, Math.PI);
+      ctx.arc(0, 12, 6.5, 0, Math.PI);
+      ctx.stroke();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+      // Silver pole tips
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-8, 10, 3.2, 3.5);
+      ctx.fillRect(4.8, 10, 3.2, 3.5);
+      // Pulsing magnetic field wave arcs
+      const mw = (state.time * 1.6) % 1;
+      ctx.strokeStyle = `rgba(253, 164, 175, ${(0.75 * (1 - mw)).toFixed(2)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 14, 9 + mw * 14, 0.2, Math.PI - 0.2);
       ctx.stroke();
     }
 
@@ -7580,6 +8003,35 @@
           ctx.fill();
         }
       }
+    }
+
+    // Crisp Crystalline Frost Shell + Orbiting Ice Diamonds on Chilled/Brittle Enemies!
+    if (chilled && !e.dying) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.24)';
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let f = 0; f < 3; f++) {
+        const fa = state.time * 2.4 + (f / 3) * Math.PI * 2;
+        const fx = Math.cos(fa) * (e.radius + 5);
+        const fy = Math.sin(fa) * (e.radius + 5);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - 4.5);
+        ctx.lineTo(fx + 3.2, fy);
+        ctx.lineTo(fx, fy + 4.5);
+        ctx.lineTo(fx - 3.2, fy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     ctx.restore();
