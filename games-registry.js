@@ -13,7 +13,7 @@ window.GAME_HUB_REGISTRY = [
     path: 'games/wonder-tetris/index.html',
     launchParams: 'host=1',
     players: '1–5P Room · + Cute Bots',
-    input: 'Keyboard, Touch & TV Phone',
+    input: 'Keyboard, Pad, Touch & TV',
     accent: '#ec4899',
     ctaBg: '#f59e0b',
     badge: 'NEW!',
@@ -27,8 +27,28 @@ window.GAME_HUB_REGISTRY = [
       pillBg: '#fef08a',
       pillText: '#9a3412',
       launchLabel: 'Start Wonder Tetris!',
-      controlsTip: 'Move with Arrows/WASD · Rotate with Up/X/Z · Hard Drop with Space · Hold with C · On TV, everyone plays on their phone controller!',
+      controlsTip: 'Move with Arrows/WASD/Gamepad · Rotate with Up/X/Z/A/B · Hard Drop with Space/RB · Hold with C/LB · On TV, everyone plays on their phone controller!',
       supportsBotToggle: true,
+    },
+    roomOptions: [
+      {
+        id: 'bots',
+        type: 'choice',
+        label: '🤖 AI Rivals:',
+        default: '0',
+        choices: [
+          { value: '0', label: 'Solo (No AI)' },
+          { value: '1', label: '+1 Bot' },
+          { value: '2', label: '+2 Bots' },
+          { value: '3', label: '+3 Bots' },
+        ],
+      },
+    ],
+    leaderboard: {
+      metric: 'score',
+      label: 'High Score',
+      sort: 'desc',
+      formatValue: (v) => `${Number(v || 0).toLocaleString()} pts`,
     },
     statKey: 'wonder_tetris_best',
     formatStat: (raw) => {
@@ -156,6 +176,13 @@ window.GAME_HUB_REGISTRY = [
       launchLabel: 'Start 3D Grand Prix!',
       controlsTip: 'Drive with WASD/Arrows or Touch · Hold Space to Hop & Drift Turbo · Tap Space on Ramps for Jump Tricks · Press E for Items!',
     },
+    roomOptions: [],
+    leaderboard: {
+      metric: 'bestLapMs',
+      label: 'Fastest Lap',
+      sort: 'asc',
+      formatValue: (v) => `${(Number(v || 0) / 1000).toFixed(2)}s`,
+    },
     statKey: 'suncoast_kart_best',
     formatStat: (raw) => {
       try {
@@ -273,6 +300,19 @@ window.GAME_HUB_REGISTRY = [
       controlsTip: 'Steer with Touch/Joystick, WASD, or Gamepad · Tap DASH to zip through space hazards!',
       supportsLocalAdd: true,
     },
+    roomOptions: [
+      {
+        id: 'localPlayers',
+        type: 'localAdd',
+        label: '+ Add Local Player (Same Screen)',
+      },
+    ],
+    leaderboard: {
+      metric: 'score',
+      label: 'Highest Score',
+      sort: 'desc',
+      formatValue: (v) => `${Number(v || 0).toLocaleString()} pts`,
+    },
     statKey: 'astro_purge_best',
     formatStat: (raw) => {
       try {
@@ -366,7 +406,7 @@ window.GAME_HUB_REGISTRY = [
     path: 'games/wordle-arena/index.html',
     launchParams: 'autocreate=1',
     players: '1–5P Room · Online',
-    input: 'Keyboard / Touch',
+    input: 'Keyboard, Pad, Touch & TV',
     accent: '#15803d',
     ctaBg: '#22c55e',
     badge: 'CLASSIC',
@@ -380,8 +420,28 @@ window.GAME_HUB_REGISTRY = [
       pillBg: '#dcfce7',
       pillText: '#15803d',
       launchLabel: 'Start 5-Word Race!',
-      controlsTip: 'Guess 5 secret words within 25 total tries · On TV, everyone types privately on their own phone!',
+      controlsTip: 'Guess 5 secret words within 25 total tries · Play with Keyboard, Touch, Gamepad, or private Phone Keyboard on TV!',
       supportsLanguage: true,
+    },
+    roomOptions: [
+      {
+        id: 'lang',
+        type: 'choice',
+        label: '🔤 Word Bank:',
+        default: 'en',
+        includeInQr: true,
+        choices: [
+          { value: 'en', label: 'English (A–Z)' },
+          { value: 'sv', label: 'Svenska (ÅÄÖ)' },
+        ],
+      },
+    ],
+    leaderboard: {
+      metric: 'wordsSolved',
+      label: 'Words Solved (Fewest Guesses)',
+      sort: 'desc',
+      secondarySort: 'asc',
+      formatValue: (v, e) => `${Number(v || 0)}/5 Words${e && e.secondary ? ` · ${e.secondary} tries` : ''}`,
     },
     statKey: null,
     artSvg: `
@@ -452,7 +512,7 @@ window.CouchGames = {
   getPrefix(gameOrId) {
     const g = typeof gameOrId === 'string' ? this.getById(gameOrId) : gameOrId;
     if (!g) return 'G';
-    return (g.codePrefix || g.title[0] || 'G').toUpperCase();
+    return String(g.codePrefix || g.title[0] || 'G').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2) || 'G';
   },
   generateRoomCode(gameOrId) {
     const prefix = this.getPrefix(gameOrId);
@@ -462,11 +522,27 @@ window.CouchGames = {
   getByCode(code) {
     const clean = String(code || '').trim().toUpperCase();
     if (!clean) return null;
-    const prefix = clean[0];
-    const match = (window.GAME_HUB_REGISTRY || []).find((g) => this.getPrefix(g) === prefix);
-    return match || null;
+    const m = clean.match(/^([A-Z]{1,2})\d{3}$/);
+    const prefix = m ? m[1] : clean[0];
+    const all = window.GAME_HUB_REGISTRY || [];
+    // Exact prefix match first (supports both 1-letter legacy & 2-letter new game prefixes)
+    return all.find((g) => this.getPrefix(g) === prefix) || all.find((g) => this.getPrefix(g) === clean[0]) || null;
   },
   isValidGameCode(code) {
-    return /^[A-Z]\d{3}$/.test(String(code || '').trim().toUpperCase());
+    return /^[A-Z]{1,2}\d{3}$/.test(String(code || '').trim().toUpperCase());
   },
 };
+
+// Auto-register any plugin-declared achievements & veteran titles into CouchAccounts
+if (window.CouchAccounts && window.CouchAccounts.registerGameDefinitions) {
+  for (const g of window.GAME_HUB_REGISTRY || []) {
+    if (g.achievements || g.veteranTitles) {
+      window.CouchAccounts.registerGameDefinitions({
+        gameId: g.id,
+        gameTitle: g.title,
+        achievements: g.achievements,
+        veteranTitles: g.veteranTitles,
+      });
+    }
+  }
+}

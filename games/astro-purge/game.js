@@ -2212,14 +2212,20 @@
     state.players = s.p.map((arr) => {
       const pal = PLAYER_COLORS[arr[1] % PLAYER_COLORS.length];
       const prev = prevMap[arr[0]];
+      const nx = arr[2] * W;
+      const ny = arr[3] * H;
+      const snapJump = prev ? Math.hypot(nx - prev.x, ny - prev.y) > 220 : true;
       return {
         id: arr[0],
         slot: arr[1],
         color: pal.hex,
         glow: pal.glow,
-        x: arr[2] * W,
-        y: arr[3] * H,
-        angle: arr[4],
+        x: snapJump ? nx : prev.x,
+        y: snapJump ? ny : prev.y,
+        netX: nx,
+        netY: ny,
+        angle: prev ? prev.angle : arr[4],
+        netAngle: arr[4],
         hp: arr[5],
         maxHp: arr[6],
         downed: Boolean(arr[7]),
@@ -3726,6 +3732,32 @@
         })
       );
     } catch {}
+
+    if (window.CouchLeaderboard && state.score > 0) {
+      const pilotCount = Math.max(1, state.players.length);
+      const detail = `Wave ${state.wave} · Lv ${state.level}${state.victory ? ' · Cleared!' : ''}`;
+      const mode = room.tvMode ? `TV ${pilotCount}P Co-op` : pilotCount > 1 ? `${pilotCount}P Co-op` : 'Solo';
+      if (room.tvMode && room.isHost) {
+        const names = state.players.map((p) => p.name).filter(Boolean).slice(0, 3).join(' & ') || 'UFO Squadron';
+        window.CouchLeaderboard.submitScore({
+          gameId: 'astro-purge',
+          value: state.score,
+          playerName: names.slice(0, 18),
+          avatar: '🛸',
+          detail,
+          mode,
+          room,
+        });
+      } else {
+        window.CouchLeaderboard.submitScore({
+          gameId: 'astro-purge',
+          value: state.score,
+          detail,
+          mode,
+          room,
+        });
+      }
+    }
   }
 
   const MAX_ENEMY_BULLETS = 56;
@@ -7779,6 +7811,22 @@
           room.sendRealtime({ type: 'SNAP', s: buildSnapshot() });
         }
       } else {
+        // Smooth 60fps client-side interpolation + velocity prediction on remote screens
+        const lerpRate = Math.min(1, dt * 18);
+        for (const pl of state.players) {
+          if (typeof pl.netX === 'number' && typeof pl.netY === 'number') {
+            pl.netX = clamp(pl.netX + (pl.vx || 0) * dt * 0.45, 0, W);
+            pl.netY = clamp(pl.netY + (pl.vy || 0) * dt * 0.45, 0, H);
+            pl.x += (pl.netX - pl.x) * lerpRate;
+            pl.y += (pl.netY - pl.y) * lerpRate;
+          }
+          if (typeof pl.netAngle === 'number') {
+            let diff = pl.netAngle - pl.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            pl.angle += diff * Math.min(1, dt * 20);
+          }
+        }
         netTick += dt;
         const fastUdp = Boolean(room.hasOpenFastP2p && room.hasOpenFastP2p());
         const inputInterval = fastUdp ? 0.016 : 0.032; // 60Hz over local Wi-Fi WebRTC UDP!
@@ -7810,6 +7858,10 @@
       draw();
     }
     requestAnimationFrame(loop);
+  }
+
+  if (room.tvMode && window.CouchRoom && window.CouchRoom.requestWakeLock) {
+    window.CouchRoom.requestWakeLock();
   }
 
   if (window.CouchAccounts && window.CouchAccounts.startVeteranSession) {

@@ -712,12 +712,35 @@
       victorySub.textContent = 'What a magical storybook block battle!';
     }
 
-    // Save local stats for this player
+    // Save local stats & submit to CouchLeaderboard
     const myRank = rankings.find((r) => r.id === room.myId);
     if (myRank) {
       saveLocalBest(myRank.score, myRank.lines, total >= 2 && myRank.rank === 1);
       unlockAch('wt_first_game');
       if (total >= 2 && myRank.rank === 1) unlockAch('wt_crown_winner');
+      if (window.CouchLeaderboard && myRank.score > 0) {
+        window.CouchLeaderboard.submitScore({
+          gameId: 'wonder-tetris',
+          value: myRank.score,
+          detail: `${myRank.lines} lines · Lv ${myRank.level}`,
+          mode: total <= 1 ? 'Solo' : `${total}P Battle`,
+          room,
+        });
+      }
+    } else if (room.isHost && room.tvMode && window.CouchLeaderboard) {
+      // TV Screen records all human phone players' scores onto the TV leaderboard
+      for (const r of rankings) {
+        if (r.isBot || !r.score) continue;
+        window.CouchLeaderboard.submitScore({
+          gameId: 'wonder-tetris',
+          value: r.score,
+          playerName: r.name,
+          avatar: r.avatar,
+          detail: `${r.lines} lines · Lv ${r.level}`,
+          mode: 'TV Party',
+          room,
+        });
+      }
     }
 
     podiumList.innerHTML = '';
@@ -902,9 +925,8 @@
     }
 
     // TV Mode: Host receives low-latency Phone Controller digital button state changes!
-    // Sending { b: 'L'|'R'|'D'|'CW'|'CCW'|'DROP'|'HOLD', s: 1|0 } on pointerdown/pointerup
-    // lets the TV run silky-smooth native 60fps DAS/ARR with only 2 tiny UDP packets per hold!
-    if (msg.type === 'CTRL_BTN' && room.isHost && room.tvMode) {
+    // Bitmask `m` (L=1, R=2, D=4) + periodic CTRL_HOLD heartbeat guarantees zero stuck keys even on packet loss.
+    if ((msg.type === 'CTRL_BTN' || msg.type === 'CTRL_HOLD') && room.isHost && room.tvMode) {
       if (state.mode !== 'playing') return;
       const pid = msg.senderId;
       const b = state.boardsById[pid];
@@ -914,6 +936,18 @@
         st = { left: false, right: false, down: false, dir: 0, das: 0, arr: 0, downTimer: 0 };
         tvCtrlState[pid] = st;
       }
+
+      if (msg.type === 'CTRL_HOLD' && typeof msg.m === 'number') {
+        const m = msg.m;
+        st.left = Boolean(m & 1);
+        st.right = Boolean(m & 2);
+        st.down = Boolean(m & 4);
+        if (!st.left && !st.right) st.dir = 0;
+        else if (st.left && !st.right) st.dir = -1;
+        else if (st.right && !st.left) st.dir = 1;
+        return;
+      }
+
       const pressed = Boolean(msg.s);
       if (msg.b === 'L') {
         st.left = pressed;
@@ -948,6 +982,14 @@
         else if (msg.b === 'CCW') b.rotate(-1);
         else if (msg.b === 'DROP') b.hardDrop();
         else if (msg.b === 'HOLD') b.holdPiece();
+      }
+
+      // Reconcile held bitmask if included so a dropped prior release packet self-heals immediately
+      if (typeof msg.m === 'number') {
+        st.left = Boolean(msg.m & 1);
+        st.right = Boolean(msg.m & 2);
+        st.down = Boolean(msg.m & 4);
+        if (!st.left && !st.right) st.dir = 0;
       }
       return;
     }
@@ -986,8 +1028,26 @@
 
   // Per-player TV-side DAS/ARR state for zero-jitter remote holds
   const tvCtrlState = {};
+  let ctrlHeldMask = 0; // Bitmask: 1=L, 2=R, 4=D
+  let ctrlHoldTimer = null;
 
-  // ---- Phone Controller Input & HUD (UDP State-Change Protocol) ----
+  function ensureCtrlHoldSync() {
+    if (ctrlHeldMask !== 0 && !ctrlHoldTimer) {
+      ctrlHoldTimer = setInterval(() => {
+        if (!isPhoneController() || ctrlHeldMask === 0) {
+          clearInterval(ctrlHoldTimer);
+          ctrlHoldTimer = null;
+          return;
+        }
+        room.sendRealtime({ type: 'CTRL_HOLD', m: ctrlHeldMask });
+      }, 90);
+    } else if (ctrlHeldMask === 0 && ctrlHoldTimer) {
+      clearInterval(ctrlHoldTimer);
+      ctrlHoldTimer = null;
+    }
+  }
+
+  // ---- Phone Controller Input & HUD (Self-Healing UDP + Reliable Discrete Actions) ----
   function sendControllerBtn(btnCode, isDown) {
     if (!isPhoneController()) return;
     if (isDown) {
@@ -998,8 +1058,20 @@
         try { navigator.vibrate(btnCode === 'DROP' ? 22 : 15); } catch (e) {}
       }
     }
-    // Fly immediately over local Wi-Fi WebRTC UDP DataChannel (with edge dedupe!)
-    room.sendRealtime({ type: 'CTRL_BTN', b: btnCode, s: isDown ? 1 : 0 }, { urgent: true, edge: true });
+
+    const bit = btnCode === 'L' ? 1 : btnCode === 'R' ? 2 : btnCode === 'D' ? 4 : 0;
+    if (bit) {
+      ctrlHeldMask = isDown ? (ctrlHeldMask | bit) : (ctrlHeldMask & ~bit);
+      room.sendRealtime({ type: 'CTRL_BTN', b: btnCode, s: isDown ? 1 : 0, m: ctrlHeldMask }, { urgent: true, edge: true });
+      if (!isDown) {
+        // Redundant reliable release guard so a dropped UDP packet can never stick movement!
+        room.sendSignal({ type: 'CTRL_HOLD', m: ctrlHeldMask });
+      }
+      ensureCtrlHoldSync();
+    } else if (isDown) {
+      // One-shot actions (CW/CCW/DROP/HOLD) go over reliable P2P lane so a hard drop is never lost
+      room.sendSignal({ type: 'CTRL_BTN', b: btnCode, s: 1, m: ctrlHeldMask });
+    }
   }
 
   function updatePhoneControllerHud() {
@@ -1727,6 +1799,81 @@
       }
     }
 
+    // Hardware Gamepad API support (works both standalone and when paired to a phone controller!)
+    if (gpTracker) {
+      const gp = gpTracker.pollMerged();
+      if (gp) {
+        if (gp.justPressed.start) {
+          if (state.mode === 'playing' || state.mode === 'paused') {
+            if (isPhoneController()) room.sendSignal({ type: 'CAPTAIN_PAUSE' });
+            else togglePause();
+          } else if (state.mode === 'title' || state.mode === 'victory') {
+            if (isPhoneController()) room.sendSignal({ type: 'CAPTAIN_START' });
+            else if (room.isHost) hostStartMatch();
+          }
+        }
+        if (state.mode === 'playing' && !room.tvMode) {
+          if (isPhoneController()) {
+            if (gp.justPressed.left) sendControllerBtn('L', true);
+            if (gp.justReleased.left) sendControllerBtn('L', false);
+            if (gp.justPressed.right) sendControllerBtn('R', true);
+            if (gp.justReleased.right) sendControllerBtn('R', false);
+            if (gp.justPressed.down) sendControllerBtn('D', true);
+            if (gp.justReleased.down) sendControllerBtn('D', false);
+            if (gp.justPressed.a || gp.justPressed.x) sendControllerBtn('CW', true);
+            if (gp.justPressed.b || gp.justPressed.y) sendControllerBtn('CCW', true);
+            if (gp.justPressed.up || gp.justPressed.rb || gp.justPressed.rtPressed) sendControllerBtn('DROP', true);
+            if (gp.justPressed.lb || gp.justPressed.ltPressed) sendControllerBtn('HOLD', true);
+          } else if (state.myBoard && state.myBoard.alive) {
+            if (gp.justPressed.left) {
+              audio.init();
+              doLocalAction('left');
+              gpDas.dir = -1;
+              gpDas.timer = 0.14;
+              gpDas.arr = 0;
+            } else if (gp.justPressed.right) {
+              audio.init();
+              doLocalAction('right');
+              gpDas.dir = 1;
+              gpDas.timer = 0.14;
+              gpDas.arr = 0;
+            } else if (!gp.left && !gp.right) {
+              gpDas.dir = 0;
+            }
+            if (gpDas.dir !== 0) {
+              if (gpDas.timer > 0) gpDas.timer -= dt;
+              else {
+                gpDas.arr -= dt;
+                if (gpDas.arr <= 0) {
+                  doLocalAction(gpDas.dir < 0 ? 'left' : 'right');
+                  gpDas.arr = 0.038;
+                }
+              }
+            }
+            if (gp.justPressed.down) {
+              audio.init();
+              doLocalAction('down');
+              gpDas.downTimer = 0.055;
+            } else if (gp.down) {
+              gpDas.downTimer -= dt;
+              if (gpDas.downTimer <= 0) {
+                doLocalAction('down');
+                gpDas.downTimer = 0.045;
+              }
+            }
+            if (gp.justPressed.a || gp.justPressed.x) { audio.init(); doLocalAction('rotCW'); }
+            if (gp.justPressed.b || gp.justPressed.y) { audio.init(); doLocalAction('rotCCW'); }
+            if (gp.justPressed.up || gp.justPressed.rb || gp.justPressed.rtPressed) {
+              audio.init();
+              doLocalAction('drop');
+              if (window.CouchInput) window.CouchInput.rumble(0, 45, 0.3, 0.5);
+            }
+            if (gp.justPressed.lb || gp.justPressed.ltPressed) { audio.init(); doLocalAction('hold'); }
+          }
+        }
+      }
+    }
+
     // Active Gameplay Simulation
     if (state.mode === 'playing') {
       audio.setLevel(maxLv);
@@ -1832,7 +1979,15 @@
     requestAnimationFrame(tick);
   }
 
+  const gpTracker = (window.CouchInput && window.CouchInput.GamepadTracker)
+    ? new window.CouchInput.GamepadTracker()
+    : null;
+  const gpDas = { dir: 0, timer: 0, arr: 0, downTimer: 0 };
+
   // ---- Boot & Connect RoomSync ----
+  if (room.tvMode && window.CouchRoom && window.CouchRoom.requestWakeLock) {
+    window.CouchRoom.requestWakeLock();
+  }
   hudRoomCode.textContent = room.roomCode || 'T---';
   syncOptionButtons();
   syncShellViews();

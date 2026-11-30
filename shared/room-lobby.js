@@ -1,6 +1,7 @@
 /**
  * Couch Arcade — Unified Pre-Game Room Controller (room.html)
- * Shared by Astro Purge, Wordle Arena, and any future Couch Arcade game.
+ * Shared by all Couch Arcade games via declarative `roomOptions` in games-registry.js.
+ * Supports Keyboard, Touch, Hardware Gamepads, Phone Controllers, TV Casting, & Leaderboards.
  */
 (function () {
   'use strict';
@@ -23,11 +24,20 @@
   const initialController = !isHostStart && params.get('controller') === '1';
   const requireApproval = !isHostStart && params.get('joinreq') === '1';
   const roomCode = rawRoom || window.CouchGames.generateRoomCode(game);
-  let selectedLang = params.get('lang') === 'sv' ? 'sv' : 'en';
-  let selectedBots = Math.max(0, Math.min(3, Number(params.get('bots') || 0) || 0));
   let openInMainMenu = isHostStart && params.get('private') !== '1';
   let launching = false;
   let waitingForApproval = requireApproval;
+
+  // ---- Declarative Per-Game Room Options State ----
+  const optionDefs = Array.isArray(game.roomOptions) ? game.roomOptions : [];
+  const optionValues = {};
+  for (const def of optionDefs) {
+    if (def.type === 'choice') {
+      const urlVal = params.get(def.id);
+      const valid = def.choices && def.choices.some((c) => String(c.value) === String(urlVal));
+      optionValues[def.id] = valid ? String(urlVal) : String(def.default !== undefined ? def.default : (def.choices[0] && def.choices[0].value) || '');
+    }
+  }
 
   // ---- Apply Per-Game Retro-Disney Flair ----
   const flair = game.roomFlair || {};
@@ -48,6 +58,7 @@
   // ---- DOM References ----
   const netPill = document.getElementById('room-net-pill');
   const netText = document.getElementById('room-net-text');
+  const btnRoomLeaderboard = document.getElementById('btn-room-leaderboard');
   const btnRoomAccount = document.getElementById('btn-room-account');
   const roomAccAva = document.getElementById('room-acc-ava');
   const roomAccLabel = document.getElementById('room-acc-label');
@@ -55,6 +66,7 @@
   const btnCopyLink = document.getElementById('btn-copy-link');
   const btnOpenToggle = document.getElementById('btn-open-toggle');
   const btnTvToggle = document.getElementById('btn-tv-toggle');
+  const btnCastTv = document.getElementById('btn-cast-tv');
   const btnTvFs = document.getElementById('btn-tv-fs');
   const tvQrCard = document.getElementById('tv-qr-card');
   const tvQrSvg = document.getElementById('tv-qr-svg');
@@ -72,12 +84,7 @@
   const gameOptionsBar = document.getElementById('game-options-bar');
   const nameOptionGroup = document.getElementById('name-option-group');
   const roomNameInput = document.getElementById('room-name-input');
-  const wordleLangGroup = document.getElementById('wordle-lang-group');
-  const btnLangEn = document.getElementById('btn-lang-en');
-  const btnLangSv = document.getElementById('btn-lang-sv');
-  const astroLocalGroup = document.getElementById('astro-local-group');
-  const btnAddLocal = document.getElementById('btn-add-local');
-  const tetrisBotsGroup = document.getElementById('tetris-bots-group');
+  const dynamicOptionsMount = document.getElementById('dynamic-room-options');
   const rosterSection = document.getElementById('roster-section');
   const rosterHeading = document.getElementById('roster-heading');
   const rosterHint = document.getElementById('roster-hint');
@@ -101,9 +108,12 @@
 
   // ---- RoomSync (Pre-Game Lobby Channel: `lobby_<gameId>`) ----
   const { RoomSync, PLAYER_COLORS } = window.CouchRoom;
-  const profile = window.CouchAccounts ? window.CouchAccounts.getPublicProfile(gameId) : { username: window.CouchRoom.getSavedPlayerName(), avatar: '🛸', handle: '', trophyCount: 0, veteran: null };
+  const profile = window.CouchAccounts
+    ? window.CouchAccounts.getPublicProfile(gameId)
+    : { username: window.CouchRoom.getSavedPlayerName(), avatar: '🛸', handle: '', trophyCount: 0, veteran: null };
 
   let currentPendingRequests = [];
+  let lastSyncedRosterCount = 0;
 
   const room = new RoomSync({
     gameId: `lobby_${gameId}`,
@@ -126,6 +136,10 @@
       publishToLounge(roster);
       if (room.isHost && currentPendingRequests.length > 0) {
         room.sendSignal({ type: 'PENDING_SYNC', requests: currentPendingRequests });
+      }
+      if (roster.length !== lastSyncedRosterCount && roster.length > 1) {
+        lastSyncedRosterCount = roster.length;
+        if (room.syncLeaderboard) room.syncLeaderboard(gameId);
       }
     },
     onStatusChange: (status, label) => {
@@ -206,7 +220,8 @@
       playerCount: roster.length,
       maxPlayers: 5,
       tvMode: room.tvMode,
-      lang: selectedLang,
+      lang: optionValues.lang || 'en',
+      options: { ...optionValues },
       createdAt: Date.now(),
     });
   }
@@ -240,7 +255,11 @@
     url.searchParams.set('game', gameId);
     url.searchParams.set('room', roomCode);
     url.searchParams.set('controller', '1');
-    if (flair.supportsLanguage) url.searchParams.set('lang', selectedLang);
+    for (const def of optionDefs) {
+      if (def.includeInQr && optionValues[def.id] !== undefined) {
+        url.searchParams.set(def.id, String(optionValues[def.id]));
+      }
+    }
     if (window.CouchQR && window.CouchQR.renderSvg) {
       tvQrSvg.innerHTML = window.CouchQR.renderSvg(url.toString(), { fg: '#1e1b2e', bg: '#ffffff', quiet: 3 });
     }
@@ -255,7 +274,7 @@
       roomAccLabel.textContent = `${acc.username} · 🏆 ${trophies}`;
       phoneAccAva.textContent = acc.avatar;
       phoneAccTitle.textContent = `Signed in as ${acc.username} (🏆 ${trophies})`;
-      phoneAccSub.textContent = 'Your achievements for this game will save directly to your account!';
+      phoneAccSub.textContent = 'Your achievements & leaderboard scores will save directly to your account!';
       btnPhoneSignin.textContent = '🏆 Account / Switch';
       roomNameInput.value = acc.username;
       room.updateProfile({
@@ -289,6 +308,11 @@
 
   btnRoomAccount.addEventListener('click', openAccountDialog);
   btnPhoneSignin.addEventListener('click', openAccountDialog);
+  if (btnRoomLeaderboard && window.CouchLeaderboard) {
+    btnRoomLeaderboard.addEventListener('click', () => {
+      window.CouchLeaderboard.openModal({ gameId, room });
+    });
+  }
   if (window.CouchAccounts) {
     window.CouchAccounts.onChange(() => syncAccountUI());
   }
@@ -299,72 +323,102 @@
     publishToLounge();
   });
 
-  // ---- Per-Game Options ----
-  function syncLangUI() {
-    btnLangEn.classList.toggle('active', selectedLang === 'en');
-    btnLangSv.classList.toggle('active', selectedLang === 'sv');
+  // ---- Dynamic Declarative Per-Game Room Options ----
+  const optionRefs = {};
+
+  function setOptionValue(optId, val, broadcast = true) {
+    optionValues[optId] = String(val);
+    syncDynamicOptionsUI();
+    if (broadcast) {
+      if (room.isHost) {
+        room.sendSignal({ type: 'OPT_SYNC', options: { ...optionValues } });
+        // Backwards-compatible legacy signals
+        if (optId === 'lang') room.sendSignal({ type: 'LANG_SYNC', lang: optionValues.lang });
+        if (optId === 'bots') room.sendSignal({ type: 'BOTS_SYNC', bots: Number(optionValues.bots) || 0 });
+        publishToLounge();
+      } else if (isCouchCaptain()) {
+        room.sendSignal({ type: 'CAPTAIN_SET_OPT', id: optId, value: optionValues[optId] });
+      }
+    }
+  }
+
+  function buildDynamicOptions() {
+    if (!dynamicOptionsMount) return;
+    dynamicOptionsMount.innerHTML = '';
+    for (const def of optionDefs) {
+      const group = document.createElement('div');
+      group.className = 'option-group';
+      group.dataset.optId = def.id;
+
+      if (def.type === 'choice' && Array.isArray(def.choices)) {
+        const lbl = document.createElement('span');
+        lbl.className = 'option-label';
+        lbl.textContent = def.label || def.id;
+        group.appendChild(lbl);
+
+        const buttons = [];
+        for (const ch of def.choices) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'toggle-btn';
+          btn.dataset.optChoice = String(ch.value);
+          btn.textContent = ch.label;
+          btn.addEventListener('click', () => setOptionValue(def.id, ch.value, true));
+          group.appendChild(btn);
+          buttons.push(btn);
+        }
+        optionRefs[def.id] = { def, group, buttons };
+      } else if (def.type === 'localAdd') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toggle-btn';
+        btn.textContent = def.label || '+ Add Local Player';
+        btn.addEventListener('click', () => {
+          if (!room.isHost || room.tvMode) return;
+          const added = room.addLocalPlayer();
+          if (!added) {
+            btn.textContent = 'Room Full (5/5)';
+            setTimeout(() => (btn.textContent = def.label || '+ Add Local Player'), 1400);
+          }
+        });
+        group.appendChild(btn);
+        optionRefs[def.id] = { def, group, btn };
+      }
+      dynamicOptionsMount.appendChild(group);
+    }
+  }
+
+  function syncDynamicOptionsUI() {
     const canEdit = room.isHost || isCouchCaptain();
-    btnLangEn.disabled = !canEdit;
-    btnLangSv.disabled = !canEdit;
-    if (room.isHost && room.tvMode) renderQrCode();
-  }
-
-  function setLanguage(lang) {
-    selectedLang = lang === 'sv' ? 'sv' : 'en';
-    syncLangUI();
-    if (room.isHost) {
-      room.sendSignal({ type: 'LANG_SYNC', lang: selectedLang });
-      publishToLounge();
-    } else if (isCouchCaptain()) {
-      room.sendSignal({ type: 'CAPTAIN_SET_LANG', lang: selectedLang });
+    const isTvHost = room.isHost && room.tvMode;
+    for (const ref of Object.values(optionRefs)) {
+      if (ref.def.type === 'choice') {
+        const cur = String(optionValues[ref.def.id] ?? '');
+        for (const btn of ref.buttons) {
+          btn.classList.toggle('active', btn.dataset.optChoice === cur);
+          btn.disabled = !canEdit;
+        }
+      } else if (ref.def.type === 'localAdd') {
+        ref.group.classList.toggle('hidden', !(room.isHost && !isTvHost));
+      }
     }
+    if (isTvHost) renderQrCode();
   }
 
-  btnLangEn.addEventListener('click', () => setLanguage('en'));
-  btnLangSv.addEventListener('click', () => setLanguage('sv'));
+  buildDynamicOptions();
 
-  btnAddLocal.addEventListener('click', () => {
-    if (!room.isHost || room.tvMode) return;
-    const added = room.addLocalPlayer();
-    if (!added) {
-      btnAddLocal.textContent = 'Room Full (5/5)';
-      setTimeout(() => (btnAddLocal.textContent = '+ Add Local Player (Same Screen)'), 1400);
-    }
-  });
-
-  function syncBotsUI() {
-    if (!tetrisBotsGroup) return;
-    const canEdit = room.isHost || isCouchCaptain();
-    tetrisBotsGroup.querySelectorAll('[data-bots]').forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.bots) === selectedBots);
-      btn.disabled = !canEdit;
-    });
-  }
-
-  function setBots(n) {
-    selectedBots = Math.max(0, Math.min(3, Number(n) || 0));
-    syncBotsUI();
-    if (room.isHost) {
-      room.sendSignal({ type: 'BOTS_SYNC', bots: selectedBots });
-    } else if (isCouchCaptain()) {
-      room.sendSignal({ type: 'CAPTAIN_SET_BOTS', bots: selectedBots });
-    }
-  }
-
-  if (tetrisBotsGroup) {
-    tetrisBotsGroup.querySelectorAll('[data-bots]').forEach((btn) => {
-      btn.addEventListener('click', () => setBots(Number(btn.dataset.bots)));
-    });
-  }
-
-  // ---- Copy Invite, Open Listing Toggle, TV Toggle, TV Fullscreen ----
+  // ---- Copy Invite, Open Listing Toggle, TV Toggle, Cast to TV, TV Fullscreen ----
   btnCopyLink.addEventListener('click', async () => {
     const url = new URL(window.location.href);
     url.search = '';
     url.searchParams.set('game', gameId);
     url.searchParams.set('room', roomCode);
     if (room.tvMode) url.searchParams.set('controller', '1');
-    if (flair.supportsLanguage) url.searchParams.set('lang', selectedLang);
+    for (const def of optionDefs) {
+      if (def.includeInQr && optionValues[def.id] !== undefined) {
+        url.searchParams.set(def.id, String(optionValues[def.id]));
+      }
+    }
     try {
       await navigator.clipboard.writeText(url.toString());
       btnCopyLink.textContent = '✓ Link Copied!';
@@ -382,12 +436,33 @@
     publishToLounge();
   });
 
-  btnTvToggle.addEventListener('click', () => {
+  function enableTvScreenMode(enabled) {
     if (!room.isHost) return;
-    room.setTvMode(!room.tvMode);
+    room.setTvMode(enabled);
+    if (enabled && window.CouchRoom && window.CouchRoom.requestWakeLock) {
+      window.CouchRoom.requestWakeLock();
+    }
     syncAllUI(room.getOrderedPlayers());
     publishToLounge();
+  }
+
+  btnTvToggle.addEventListener('click', () => {
+    enableTvScreenMode(!room.tvMode);
   });
+
+  if (btnCastTv && window.CouchCast) {
+    btnCastTv.addEventListener('click', () => {
+      const tvUrl = new URL(window.location.href);
+      tvUrl.searchParams.set('game', gameId);
+      tvUrl.searchParams.set('room', roomCode);
+      tvUrl.searchParams.set('host', '1');
+      tvUrl.searchParams.set('tv', '1');
+      window.CouchCast.openCastModal({
+        targetUrl: tvUrl.toString(),
+        onEnableTvMode: () => enableTvScreenMode(true),
+      });
+    });
+  }
 
   btnTvFs.addEventListener('click', () => {
     const docEl = document.documentElement;
@@ -505,17 +580,14 @@
     btnTvToggle.classList.toggle('tv-on', isTvHost);
     btnTvToggle.textContent = isTvHost ? '💻 Exit TV Mode' : '📺 TV Screen Mode';
 
+    if (btnCastTv) btnCastTv.classList.toggle('hidden', !room.isHost);
     btnTvFs.classList.toggle('hidden', !isTvHost);
     tvQrCard.classList.toggle('hidden', !isTvHost);
     if (isTvHost) renderQrCode();
 
     phoneAccountBar.classList.toggle('hidden', room.isHost);
     nameOptionGroup.classList.toggle('hidden', isTvHost);
-    wordleLangGroup.classList.toggle('hidden', !flair.supportsLanguage);
-    astroLocalGroup.classList.toggle('hidden', !(flair.supportsLocalAdd && room.isHost && !isTvHost));
-    if (tetrisBotsGroup) tetrisBotsGroup.classList.toggle('hidden', !flair.supportsBotToggle);
-    syncLangUI();
-    syncBotsUI();
+    syncDynamicOptionsUI();
 
     const baseLabel = flair.launchLabel || `Launch ${game.title}!`;
     if (room.isHost) {
@@ -545,15 +617,19 @@
   }
 
   // ---- Synchronized Launch from Unified Pre-Game Room into the Game! ----
-  function buildGameUrl({ isHost, tvMode, controllerMode, lang, bots }) {
+  function buildGameUrl({ isHost, tvMode, controllerMode, options }) {
     const url = new URL(game.path, window.location.href);
     url.searchParams.set('room', roomCode);
     url.searchParams.set('autostart', '1');
     if (isHost) url.searchParams.set('host', '1');
     if (isHost && tvMode) url.searchParams.set('tv', '1');
     if (!isHost && controllerMode) url.searchParams.set('controller', '1');
-    if (flair.supportsLanguage) url.searchParams.set('lang', lang || selectedLang);
-    if (flair.supportsBotToggle) url.searchParams.set('bots', String(bots !== undefined ? bots : selectedBots));
+    const opts = options || optionValues;
+    for (const [k, v] of Object.entries(opts)) {
+      if (v !== undefined && v !== null && v !== '') {
+        url.searchParams.set(k, String(v));
+      }
+    }
     return url.toString();
   }
 
@@ -575,8 +651,9 @@
         roomCode,
         expectedCount: roster.length,
         tvMode: room.tvMode,
-        lang: selectedLang,
-        bots: selectedBots,
+        lang: optionValues.lang || 'en',
+        bots: Number(optionValues.bots || 0) || 0,
+        options: { ...optionValues },
         localPlayers,
         ts: Date.now(),
       }));
@@ -586,8 +663,9 @@
       type: 'LAUNCH_GAME',
       gameId,
       roomCode,
-      lang: selectedLang,
-      bots: selectedBots,
+      lang: optionValues.lang || 'en',
+      bots: Number(optionValues.bots || 0) || 0,
+      options: { ...optionValues },
       tvMode: room.tvMode,
     });
 
@@ -596,8 +674,7 @@
         isHost: true,
         tvMode: room.tvMode,
         controllerMode: false,
-        lang: selectedLang,
-        bots: selectedBots,
+        options: optionValues,
       });
     }, 320);
   }
@@ -618,10 +695,12 @@
     if (room.isHost) {
       if (msg.type === 'CAPTAIN_LAUNCH' && room.tvMode) {
         hostLaunchGame();
+      } else if (msg.type === 'CAPTAIN_SET_OPT' && msg.id && msg.value !== undefined) {
+        setOptionValue(msg.id, msg.value, true);
       } else if (msg.type === 'CAPTAIN_SET_LANG' && msg.lang) {
-        setLanguage(msg.lang);
+        setOptionValue('lang', msg.lang, true);
       } else if (msg.type === 'CAPTAIN_SET_BOTS' && msg.bots !== undefined) {
-        setBots(msg.bots);
+        setOptionValue('bots', msg.bots, true);
       } else if (msg.type === 'CAPTAIN_APPROVE_JOIN' && msg.targetPlayerId) {
         room.approveJoinRequest(msg.targetPlayerId);
       } else if (msg.type === 'CAPTAIN_DECLINE_JOIN' && msg.targetPlayerId) {
@@ -631,12 +710,15 @@
     }
 
     // Guest / Phone handlers
-    if (msg.type === 'LANG_SYNC' && msg.lang) {
-      selectedLang = msg.lang === 'sv' ? 'sv' : 'en';
-      syncLangUI();
+    if (msg.type === 'OPT_SYNC' && msg.options && typeof msg.options === 'object') {
+      Object.assign(optionValues, msg.options);
+      syncDynamicOptionsUI();
+    } else if (msg.type === 'LANG_SYNC' && msg.lang) {
+      optionValues.lang = msg.lang === 'sv' ? 'sv' : 'en';
+      syncDynamicOptionsUI();
     } else if (msg.type === 'BOTS_SYNC' && msg.bots !== undefined) {
-      selectedBots = Math.max(0, Math.min(3, Number(msg.bots) || 0));
-      syncBotsUI();
+      optionValues.bots = String(Math.max(0, Math.min(3, Number(msg.bots) || 0)));
+      syncDynamicOptionsUI();
     } else if (msg.type === 'PENDING_SYNC' && Array.isArray(msg.requests)) {
       currentPendingRequests = msg.requests;
       renderPendingRequests(currentPendingRequests);
@@ -645,12 +727,14 @@
       if (initialController && window.CouchAccounts) {
         window.CouchAccounts.unlockAchievement('hub_tv_party', { silent: true });
       }
+      const launchOpts = { ...optionValues, ...(msg.options || {}) };
+      if (msg.lang) launchOpts.lang = msg.lang;
+      if (msg.bots !== undefined) launchOpts.bots = String(msg.bots);
       window.location.href = buildGameUrl({
         isHost: false,
         tvMode: false,
         controllerMode: initialController || room.roomHasTv,
-        lang: msg.lang || selectedLang,
-        bots: msg.bots !== undefined ? msg.bots : selectedBots,
+        options: launchOpts,
       });
     }
   }
@@ -661,7 +745,28 @@
     }[m]));
   }
 
+  // ---- Full Gamepad Navigation in Room Lobby! ----
+  if (window.CouchInput && window.CouchInput.createMenuNavigator) {
+    window.CouchInput.createMenuNavigator({
+      getItems: () => Array.from(document.querySelectorAll(
+        '#btn-launch-game, #dynamic-room-options button, #approval-list button, #btn-tv-toggle, #btn-cast-tv, #btn-open-toggle, #btn-room-leaderboard, #btn-room-account, #btn-leave-room, #btn-back-hub'
+      )),
+      isBlocked: () => Boolean(
+        document.getElementById('ca-account-modal') ||
+        document.getElementById('ca-lb-backdrop') ||
+        document.getElementById('ca-cast-backdrop') ||
+        (document.activeElement && document.activeElement.tagName === 'INPUT')
+      ),
+      onBack: () => {
+        window.location.href = 'index.html';
+      },
+    });
+  }
+
   // ---- Boot ----
+  if (initialTvMode && window.CouchRoom && window.CouchRoom.requestWakeLock) {
+    window.CouchRoom.requestWakeLock();
+  }
   if (waitingForApproval) {
     showGate(
       '🚪 Knocking on the Room Door...',
@@ -674,8 +779,8 @@
   room.connect().then(() => {
     if (room.isHost) {
       publishToLounge(room.getOrderedPlayers());
-      if (flair.supportsLanguage) {
-        room.sendSignal({ type: 'LANG_SYNC', lang: selectedLang });
+      if (Object.keys(optionValues).length > 0) {
+        room.sendSignal({ type: 'OPT_SYNC', options: { ...optionValues } });
       }
     }
   });

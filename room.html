@@ -19,6 +19,10 @@
       </div>
     </div>
     <div class="room-header-right">
+      <button type="button" class="cartoon-pill" id="btn-room-leaderboard" title="View game leaderboard">
+        <span>🏆</span>
+        <span>Leaderboard</span>
+      </button>
       <button type="button" class="cartoon-pill account-pill" id="btn-room-account">
         <span id="room-acc-ava">⭐</span>
         <span id="room-acc-label">Sign In / Account</span>
@@ -52,6 +56,9 @@
             </button>
             <button type="button" class="toggle-btn hidden" id="btn-tv-toggle" title="Display the game on TV and scan with phones as controllers">
               📺 TV Screen Mode
+            </button>
+            <button type="button" class="toggle-btn hidden" id="btn-cast-tv" title="Cast this room natively to Chromecast or external TV display">
+              📡 Cast to TV
             </button>
             <button type="button" class="toggle-btn hidden" id="btn-tv-fs" title="TV Fullscreen">
               ⛶ Fullscreen
@@ -96,30 +103,13 @@
           <div id="approval-list"></div>
         </div>
 
-        <!-- Per-Game Room Options (Wordle Language Picker / Astro Local P2 / Player Name) -->
+        <!-- Per-Game Room Options (Player Name + Dynamic Declarative Options from games-registry.js) -->
         <div class="game-options-bar" id="game-options-bar">
           <div class="option-group" id="name-option-group">
             <span class="option-label">Your Name:</span>
             <input type="text" id="room-name-input" class="name-edit-input" maxlength="18" placeholder="Pilot name..." />
           </div>
-
-          <div class="option-group hidden" id="wordle-lang-group">
-            <span class="option-label">🔤 Word Bank:</span>
-            <button type="button" class="toggle-btn active" id="btn-lang-en">English (A–Z)</button>
-            <button type="button" class="toggle-btn" id="btn-lang-sv">Svenska (ÅÄÖ)</button>
-          </div>
-
-          <div class="option-group hidden" id="astro-local-group">
-            <button type="button" class="toggle-btn" id="btn-add-local">+ Add Local Player (Same Screen)</button>
-          </div>
-
-          <div class="option-group hidden" id="tetris-bots-group">
-            <span class="option-label">🤖 AI Rivals:</span>
-            <button type="button" class="toggle-btn active" data-bots="0">Solo (No AI)</button>
-            <button type="button" class="toggle-btn" data-bots="1">+1 Bot</button>
-            <button type="button" class="toggle-btn" data-bots="2">+2 Bots</button>
-            <button type="button" class="toggle-btn" data-bots="3">+3 Bots</button>
-          </div>
+          <div id="dynamic-room-options" style="display:contents;"></div>
         </div>
 
         <!-- 5-Player Roster -->
@@ -134,7 +124,7 @@
         <!-- Launch & Footer -->
         <div class="room-actions-footer" id="room-actions-footer">
           <button type="button" class="btn-cartoon btn-launch" id="btn-launch-game">🚀 Launch Game!</button>
-          <a href="index.html" class="btn-cartoon btn-secondary">← Leave Room</a>
+          <a href="index.html" class="btn-cartoon btn-secondary" id="btn-leave-room">← Leave Room</a>
         </div>
 
         <p class="room-tip-note" id="room-tip-note"></p>
@@ -147,6 +137,10 @@
   <script src="shared/accounts.js"></script>
   <script src="shared/room-sync.js"></script>
   <script src="games-registry.js"></script>
+  <script src="shared/leaderboard.js"></script>
+  <script type="module" src="shared/firebase-config.js"></script>
+  <script src="shared/input.js"></script>
+  <script src="shared/cast.js"></script>
   <script src="shared/lounge.js"></script>
   <script src="shared/room-lobby.js"></script>
 </body>

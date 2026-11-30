@@ -738,3 +738,11 @@ body.flair-tetris {
     padding: 18px 16px;
   }
 }
+
+/* Gamepad Focus Ring */
+[data-gp-focused="true"]:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 4px solid #f59e0b;
+  outline-offset: 3px;
+}

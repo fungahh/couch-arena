@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public read, validated append-only leaderboard entries
+    match /leaderboards/{entryId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['id', 'gameId', 'playerName', 'value', 'ts'])
+        && request.resource.data.gameId is string
+        && request.resource.data.gameId.size() > 0
+        && request.resource.data.gameId.size() <= 32
+        && request.resource.data.playerName is string
+        && request.resource.data.playerName.size() > 0
+        && request.resource.data.playerName.size() <= 18
+        && request.resource.data.value is number
+        && request.resource.data.value > 0
+        && request.resource.data.value < 100000000;
+      allow update, delete: if false;
+    }
+
+    // Cross-device Couch Arcade accounts (username + optional hashed 4-digit PIN, trophies, veteran points)
+    match /accounts/{handleKey} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['username', 'handle'])
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 2
+        && request.resource.data.username.size() <= 18
+        && request.resource.data.handle is string;
+      allow update: if request.resource.data.username is string
+        && request.resource.data.username.size() >= 2
+        && request.resource.data.username.size() <= 18
+        && (!resource.data.keys().hasAny(['pinHash'])
+            || resource.data.pinHash == ''
+            || request.resource.data.pinHash == resource.data.pinHash);
+      allow delete: if false;
+    }
+  }
+}

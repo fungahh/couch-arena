@@ -22,6 +22,10 @@
     <script src="../../shared/ws-relay.js"></script>
     <script src="../../shared/accounts.js"></script>
     <script src="../../shared/room-sync.js"></script>
+    <script src="../../games-registry.js"></script>
+    <script src="../../shared/leaderboard.js"></script>
+    <script type="module" src="../../shared/firebase-config.js"></script>
+    <script src="../../shared/input.js"></script>
     <script type="module" crossorigin src="./assets/index-DcIiVWyl.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-DXxdBxG8.css">
     <style>
@@ -54,22 +58,74 @@
     </main>
     <script>
       (function () {
-        if (!window.CouchAccounts || !window.CouchAccounts.startVeteranSession) return;
-        const pill = document.getElementById('sk-vet-pill');
-        function renderVet(rank) {
-          if (!pill || !rank) return;
-          const prof = window.CouchAccounts.getPublicProfile('suncoast-kart');
-          const name = (prof && prof.username) || (window.CouchRoom && window.CouchRoom.getSavedPlayerName()) || 'Racer';
-          pill.style.display = 'inline-flex';
-          pill.style.background = rank.bg || '#fffbeb';
-          pill.innerHTML = '<span>' + rank.badge + '</span><span>' + name + ' · ' + rank.title + '</span><span style="color:' + rank.color + ';">' + rank.points + ' VP</span>';
+        if (window.CouchRoom && window.CouchRoom.requestWakeLock) {
+          window.addEventListener('pointerdown', () => window.CouchRoom.requestWakeLock(), { once: true });
         }
-        renderVet(window.CouchAccounts.getVeteranStats('suncoast-kart'));
-        window.CouchAccounts.startVeteranSession(
-          'suncoast-kart',
-          () => document.visibilityState === 'visible',
-          { onUpdate: renderVet }
-        );
+
+        // 1. Veteran Points Pill
+        if (window.CouchAccounts && window.CouchAccounts.startVeteranSession) {
+          const pill = document.getElementById('sk-vet-pill');
+          function renderVet(rank) {
+            if (!pill || !rank) return;
+            const prof = window.CouchAccounts.getPublicProfile('suncoast-kart');
+            const name = (prof && prof.username) || (window.CouchRoom && window.CouchRoom.getSavedPlayerName()) || 'Racer';
+            pill.style.display = 'inline-flex';
+            pill.style.background = rank.bg || '#fffbeb';
+            pill.innerHTML = '<span>' + rank.badge + '</span><span>' + name + ' · ' + rank.title + '</span><span style="color:' + rank.color + ';">' + rank.points + ' VP</span>';
+          }
+          renderVet(window.CouchAccounts.getVeteranStats('suncoast-kart'));
+          window.CouchAccounts.startVeteranSession(
+            'suncoast-kart',
+            () => document.visibilityState === 'visible',
+            { onUpdate: renderVet }
+          );
+        }
+
+        // 2. Automatic Leaderboard Sync whenever Suncoast Kart updates `suncoast_kart_best`
+        let lastBestRaw = localStorage.getItem('suncoast_kart_best') || '';
+        setInterval(() => {
+          const curRaw = localStorage.getItem('suncoast_kart_best') || '';
+          if (!curRaw || curRaw === lastBestRaw) return;
+          lastBestRaw = curRaw;
+          try {
+            const d = JSON.parse(curRaw);
+            if (d && d.bestLapMs && window.CouchLeaderboard) {
+              const ord = d.bestPlace === 1 ? '1st' : d.bestPlace === 2 ? '2nd' : d.bestPlace === 3 ? '3rd' : ('#' + (d.bestPlace || 1));
+              window.CouchLeaderboard.submitScore({
+                gameId: 'suncoast-kart',
+                value: Number(d.bestLapMs),
+                detail: 'Best Finish: ' + ord + ' · ' + (d.wins || 0) + ' Wins',
+                mode: 'Grand Prix',
+              });
+            }
+          } catch (e) {}
+        }, 1500);
+
+        // 3. Hardware Gamepad Bridge (Steer: Stick/D-Pad, Gas: A/RT, Brake: B/LT, Drift/Hop: RB/X, Item: LB/Y)
+        if (window.CouchInput && window.CouchInput.GamepadTracker) {
+          const tracker = new window.CouchInput.GamepadTracker({ deadzone: 0.22 });
+          const activeKeys = {};
+          function syncKey(code, key, isDown) {
+            if (Boolean(activeKeys[code]) === Boolean(isDown)) return;
+            activeKeys[code] = Boolean(isDown);
+            window.dispatchEvent(new KeyboardEvent(isDown ? 'keydown' : 'keyup', {
+              code, key, bubbles: true, cancelable: true,
+            }));
+          }
+          function pollKartPad() {
+            const gp = tracker.pollMerged();
+            if (gp) {
+              syncKey('ArrowLeft', 'ArrowLeft', gp.left);
+              syncKey('ArrowRight', 'ArrowRight', gp.right);
+              syncKey('ArrowUp', 'ArrowUp', gp.a || gp.rtPressed || gp.up);
+              syncKey('ArrowDown', 'ArrowDown', gp.b || gp.ltPressed || gp.down);
+              syncKey('Space', ' ', gp.rb || gp.x);
+              syncKey('KeyE', 'e', gp.lb || gp.y);
+            }
+            requestAnimationFrame(pollKartPad);
+          }
+          requestAnimationFrame(pollKartPad);
+        }
       })();
     </script>
   </body>

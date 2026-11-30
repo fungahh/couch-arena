@@ -891,3 +891,50 @@ body {
   }
 }
 
+
+/* Gamepad Focus Ring & Card Leaderboard Action */
+[data-gp-focused="true"]:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 4px solid #f59e0b;
+  outline-offset: 3px;
+}
+
+.game-cta-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin-top: auto;
+}
+
+.game-cta-row .game-cta {
+  flex: 1;
+  margin-top: 0;
+}
+
+.game-lb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 13px;
+  border-radius: 16px;
+  border: 2.5px solid var(--ink);
+  background: #fef9c3;
+  color: var(--ink);
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.game-lb-btn:hover {
+  background: #fde047;
+}
+
+.game-lb-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--ink);
+}

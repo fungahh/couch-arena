@@ -314,21 +314,32 @@
 
       if (msg.type === 'ACCOUNT_LOOKUP') {
         let res = { ok: false, notFound: true };
-        if (global.CouchAccounts && global.CouchAccounts.verifyAccountCredentials) {
-          res = global.CouchAccounts.verifyAccountCredentials(msg.username, msg.pin);
+        if (global.CouchAccounts) {
+          if (msg.pinHash !== undefined && global.CouchAccounts.verifyAccountByHash) {
+            res = global.CouchAccounts.verifyAccountByHash(msg.username, msg.pinHash);
+          } else if (global.CouchAccounts.verifyAccountCredentials) {
+            res = global.CouchAccounts.verifyAccountCredentials(msg.username, msg.pin);
+          }
         }
+        const safeAccount = res.ok && res.account && global.CouchAccounts && global.CouchAccounts.sanitizeAccountForTransfer
+          ? global.CouchAccounts.sanitizeAccountForTransfer(res.account)
+          : (res.ok ? res.account : null);
         const reply = {
           type: 'ACCOUNT_LOOKUP_RES',
           targetId: msg.senderId,
           reqId: msg.reqId,
           ok: Boolean(res.ok),
           error: res.error || '',
-          account: res.ok ? res.account : null,
+          account: safeAccount,
         };
+        if (this.bc) {
+          try { this.bc.postMessage(reply); } catch (e) {}
+        }
         if (conn && conn.open) {
           try { conn.send(reply); } catch (e) {}
+        } else if (this.relay && this.relay.connected) {
+          this.relay.send(reply);
         }
-        this._sendAll(reply);
         return;
       }
 
@@ -452,14 +463,15 @@
       };
     }
 
-    _sendToHost(msg) {
+    _sendToHost(msg, opts = {}) {
       if (this.bc) {
         try { this.bc.postMessage(msg); } catch (e) {}
       }
+      let sentViaP2p = false;
       if (this.conn && this.conn.open) {
-        try { this.conn.send(msg); } catch (e) {}
+        try { this.conn.send(msg); sentViaP2p = true; } catch (e) {}
       }
-      if (this.relay) {
+      if ((!sentViaP2p || opts.forceRelay) && this.relay) {
         this.relay.send(msg);
       }
     }
@@ -616,7 +628,10 @@
           resolve({ ok: false, notFound: true });
         }, 4000);
         this.pendingLookups[reqId] = { resolve, timer };
-        this._sendToHost({ type: 'ACCOUNT_LOOKUP', senderId: this.myId, reqId, username, pin });
+        const pinHash = (global.CouchAccounts && global.CouchAccounts.hashPin)
+          ? global.CouchAccounts.hashPin(pin)
+          : '';
+        this._sendToHost({ type: 'ACCOUNT_LOOKUP', senderId: this.myId, reqId, username, pinHash });
       });
     }
 

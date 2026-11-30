@@ -567,6 +567,14 @@
       filter: brightness(1.18);
     }
 
+    .key.gp-key-active {
+      outline: 3.5px solid #f59e0b;
+      outline-offset: 2px;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 0 #1e1b2e;
+      z-index: 2;
+    }
+
     .key.wide {
       max-width: 66px;
       flex: 1.5;
@@ -1160,6 +1168,11 @@
   <script src="../../shared/qr.js"></script>
   <script src="../../shared/ws-relay.js"></script>
   <script src="../../shared/accounts.js"></script>
+  <script src="../../shared/room-sync.js"></script>
+  <script src="../../games-registry.js"></script>
+  <script src="../../shared/leaderboard.js"></script>
+  <script type="module" src="../../shared/firebase-config.js"></script>
+  <script src="../../shared/input.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script>
     /**********************************************************************
@@ -2360,6 +2373,18 @@
         }
       }
 
+      if (window.CouchLeaderboard && state.solvedCount > 0 && !state.tvMode) {
+        const langLabel = state.language === 'sv' ? 'Svenska' : 'English';
+        const pCount = Object.keys(state.players).length;
+        window.CouchLeaderboard.submitScore({
+          gameId: 'wordle-arena',
+          value: state.solvedCount,
+          secondary: state.triesUsed,
+          detail: `${langLabel} · ${state.triesUsed}/${MAX_TRIES} tries`,
+          mode: state.mode === 'solo' ? 'Solo' : `${Math.max(1, pCount)}P Race`,
+        });
+      }
+
       if (wonAll && state.solvedCount === TOTAL_WORDS) {
         showToast(`Champion! All 5 words solved in ${state.triesUsed} tries!`);
       } else {
@@ -2764,6 +2789,86 @@
           }
         }
       );
+    })();
+    // ---- Hardware Gamepad Virtual Keyboard Navigation & TV WakeLock ----
+    (function initWordleGamepadAndWakeLock() {
+      if ((state.tvMode || state.controllerMode) && window.CouchRoom && window.CouchRoom.requestWakeLock) {
+        window.CouchRoom.requestWakeLock();
+      }
+      if (!window.CouchInput || !window.CouchInput.GamepadTracker) return;
+
+      const tracker = new window.CouchInput.GamepadTracker();
+      let gpRow = 0;
+      let gpCol = 0;
+      let lastMoveTs = 0;
+      let gpActive = false;
+
+      function highlightKey() {
+        const kb = document.getElementById('keyboard');
+        if (!kb) return null;
+        const rowEls = Array.from(kb.querySelectorAll('.kb-row'));
+        if (!rowEls.length) return null;
+        gpRow = ((gpRow % rowEls.length) + rowEls.length) % rowEls.length;
+        const keys = Array.from(rowEls[gpRow].querySelectorAll('.key'));
+        if (!keys.length) return null;
+        gpCol = Math.max(0, Math.min(keys.length - 1, gpCol));
+        kb.querySelectorAll('.key.gp-key-active').forEach((el) => el.classList.remove('gp-key-active'));
+        if (gpActive) keys[gpCol].classList.add('gp-key-active');
+        return keys[gpCol];
+      }
+
+      function pollWordlePad(ts) {
+        const gp = tracker.pollMerged();
+        if (gp) {
+          const arena = document.getElementById('arena-view');
+          const results = document.getElementById('results-modal');
+          const resultsOpen = Boolean(results && !results.classList.contains('hidden'));
+          const inArena = Boolean(arena && !arena.classList.contains('hidden') && !state.tvMode);
+
+          if (resultsOpen) {
+            if (gp.justPressed.a || gp.justPressed.start) {
+              playAgain();
+            } else if (gp.justPressed.b) {
+              closeResultsModal();
+            }
+          } else if (inArena && !state.isFinished) {
+            const moved = gp.left || gp.right || gp.up || gp.down;
+            if (moved && ts - lastMoveTs >= 155) {
+              gpActive = true;
+              const kb = document.getElementById('keyboard');
+              const rowEls = kb ? Array.from(kb.querySelectorAll('.kb-row')) : [];
+              if (rowEls.length) {
+                if (gp.up) gpRow = (gpRow - 1 + rowEls.length) % rowEls.length;
+                else if (gp.down) gpRow = (gpRow + 1) % rowEls.length;
+                const keys = Array.from(rowEls[gpRow].querySelectorAll('.key'));
+                if (keys.length) {
+                  if (gp.left) gpCol = (gpCol - 1 + keys.length) % keys.length;
+                  else if (gp.right) gpCol = (gpCol + 1) % keys.length;
+                }
+                highlightKey();
+              }
+              lastMoveTs = ts;
+            }
+            if (gp.justPressed.a) {
+              gpActive = true;
+              const btn = highlightKey();
+              if (btn) {
+                const label = btn.textContent === '⌫' ? 'BACK' : btn.textContent;
+                pressKey(label);
+                window.CouchInput.rumble(0, 28, 0.2, 0.2);
+                setTimeout(highlightKey, 10);
+              }
+            } else if (gp.justPressed.b || gp.justPressed.x) {
+              pressKey('BACK');
+            } else if (gp.justPressed.y || gp.justPressed.start) {
+              pressKey('ENTER');
+            }
+          }
+        }
+        requestAnimationFrame(pollWordlePad);
+      }
+
+      requestAnimationFrame(pollWordlePad);
     })();
   </script>
 </body>
