@@ -1034,6 +1034,19 @@ body {
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(245, 158, 11, 0.28);
 }
 
+.upgrade-card.evo-tier {
+  border-color: #fbbf24;
+  background: linear-gradient(160deg, rgba(251, 191, 36, 0.14), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 10px 28px rgba(251, 191, 36, 0.18);
+}
+
+.upgrade-card.evo-tier:hover,
+.upgrade-card.evo-tier.focused {
+  border-color: #fde047;
+  background: linear-gradient(160deg, rgba(251, 191, 36, 0.22), #1e2d45);
+  box-shadow: 0 16px 34px rgba(251, 191, 36, 0.28), 0 0 0 2px rgba(253, 224, 71, 0.45);
+}
+
 .upg-head {
   display: flex;
   align-items: center;
@@ -1072,6 +1085,12 @@ body {
   color: #fcd34d;
 }
 
+.upg-tag.evo {
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  color: #090d16;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.45);
+}
+
 .upg-name {
   font-family: "Space Grotesk", system-ui, sans-serif;
   font-size: 1.1rem;
@@ -1079,10 +1098,46 @@ body {
 }
 
 .upg-desc {
-  font-size: 0.86rem;
-  color: var(--muted);
-  line-height: 1.45;
+  font-size: 0.84rem;
+  color: #e2e8f0;
+  line-height: 1.4;
+}
+
+.upg-combo {
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.10);
+  border-left: 3px solid #38bdf8;
+  border-radius: 6px;
+  padding: 6px 8px;
   flex: 1;
+}
+
+.upg-evo {
+  font-size: 0.74rem;
+  line-height: 1.32;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.10);
+  border: 1px dashed rgba(251, 191, 36, 0.35);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.upg-evo.unlocked {
+  background: rgba(251, 191, 36, 0.22);
+  border: 1.5px solid #fde047;
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.weapon-chip.maxed {
+  border-color: rgba(253, 224, 71, 0.75);
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.weapon-chip.maxed .lvl {
+  color: #fde047;
 }
 
 .upg-footer {
@@ -1384,7 +1439,9 @@ body.clean-hud #damage-meter:active {
   }
   .upg-icon { width: 28px; height: 28px; font-size: 0.95rem; }
   .upg-name { font-size: 0.88rem; }
-  .upg-desc { font-size: 0.74rem; line-height: 1.32; }
+  .upg-desc { font-size: 0.72rem; line-height: 1.28; }
+  .upg-combo { font-size: 0.68rem; line-height: 1.24; padding: 4px 6px; }
+  .upg-evo { font-size: 0.65rem; line-height: 1.22; padding: 3px 6px; }
   .upg-footer { font-size: 0.68rem; padding-top: 5px; }
   .draft-hint { font-size: 0.72rem; margin-top: 6px !important; }
 }

@@ -319,215 +319,209 @@
   const MAX_WAVES = 100;
   const STAR_SAW_RADIUS = 116; // Exact 40% of previous 290px radius — tight, lethal protective star ring!
 
-  // ---- Personal Upgrade Catalog (Each Visually Upgrades Your UFO!) ----
+  // Built-in UFO Primary Blaster auto-scales smoothly with Team Level (Mk I -> Mk V) so all 8 draft skills are iconic abilities!
+  function getPrimaryBlasterTier(teamLevel) {
+    const lv = teamLevel || 1;
+    if (lv >= 25) return 5;
+    if (lv >= 16) return 4;
+    if (lv >= 9) return 3;
+    if (lv >= 4) return 2;
+    return 1;
+  }
+
+  // ---- Personal Upgrade Catalog: 8 Focused Core Skills (4 Weapons/Spells · 2 Defense · 2 Co-op Support/Utility) ----
   const UPGRADES = [
     {
-      id: 'pulse_cannon',
-      name: 'Pew-Pew Party Blasters',
-      tag: 'Weapon · Team',
-      tagClass: 'weapon',
-      icon: '⚡',
-      maxLevel: 5,
-      describe: (nextLv) => {
-        const dmg = 16 + nextLv * 5;
-        const teamRate = nextLv * 4;
-        const pierceNote = nextLv >= 4 ? ` Center bolt deals ${Math.round(dmg * 1.25)} DMG & pierces 1 virus.` : '';
-        return `Fires ${nextLv} plasma bolt${nextLv > 1 ? 's' : ''} (${dmg} DMG each).${pierceNote} 🤝 TEAM: Teammates within 210px gain +${teamRate}% Fire Rate!`;
-      },
-    },
-    {
       id: 'plasma_rail',
-      name: 'Mega-Bzzzt Boss Zapper',
-      tag: 'Weapon · Team',
+      name: 'Boss Railgun',
+      tag: 'Single-Target',
       tagClass: 'weapon',
       icon: '💠',
       maxLevel: 5,
+      evoName: 'Orbital Annihilator',
       describe: (nextLv) => {
-        const dmg = 68 + nextLv * 34;
-        const bossDmg = Math.round(dmg * 1.35);
-        const cd = Math.max(0.75, 2.65 - nextLv * 0.32).toFixed(1);
-        return `Locks onto the STRONGEST enemy on the map every ${cd}s for ${dmg} DMG (${bossDmg} vs Bosses/Elites) + splash! 🤝 TEAM: Beam supercharges teammates it touches (+25% DMG & -1.2s Dash CD for 3.5s)!`;
+        const dmg = 80 + nextLv * 38;
+        const bossDmg = Math.round(dmg * 1.4);
+        const cd = Math.max(0.8, 2.5 - nextLv * 0.30).toFixed(1);
+        return `Locks onto the strongest enemy every ${cd}s and fires a piercing rail beam for ${dmg} DMG (${bossDmg} vs Bosses/Elites).`;
       },
+      comboText: () =>
+        `🎯 Marks hit foes (+25% ALL team DMG, 4.5s). Hits on ❄️ Frozen foes trigger 2× SHATTER BLAST! Beam through allies grants +25% DMG & -1.2s Dash CD.`,
+      evoText: `Twin parallel rail beams + leaves a sizzling Ionized Burn Zone at impact (1.6s)!`,
     },
     {
       id: 'homing_missiles',
-      name: 'Kaboom Boom-Shakalaka Pods',
-      tag: 'Weapon · Team',
+      name: 'Cluster Rockets',
+      tag: 'Swarm AoE',
       tagClass: 'weapon',
       icon: '🚀',
       maxLevel: 5,
+      evoName: 'MIRV Carpet-Bomber',
       describe: (nextLv) => {
         const count = nextLv + 1;
-        const dmg = 36 + nextLv * 16;
+        const dmg = 42 + nextLv * 18;
         const splash = Math.round(dmg * 0.65);
-        const rad = 52 + nextLv * 10;
-        const heal = 3 + nextLv;
-        return `Launches ${count} homing rockets (${dmg} direct + ${splash} AoE DMG in ${rad}px blast). 🤝 TEAM: Rocket blasts within 140px of teammates heal them +${heal} HP!`;
+        const rad = 56 + nextLv * 11;
+        return `Fires ${count} curving homing rockets (${dmg} direct + ${splash} AoE DMG in a ${rad}px blast).`;
       },
-    },
-    {
-      id: 'orbital_blades',
-      name: 'Spinny Whirly-Stars of Doom',
-      tag: 'Weapon · Team',
-      tagClass: 'weapon',
-      icon: '🌟',
-      maxLevel: 5,
-      describe: (nextLv) => {
-        const count = nextLv + 2;
-        const dmg = 24 + nextLv * 12;
-        return `Spins ${count} razor stars around you (${dmg} DMG per slice) & chops red enemy shots! 🤝 TEAM: Each shot you chop zaps a +3 HP Shield Spark to your lowest-HP teammate!`;
-      },
+      comboText: (nextLv) =>
+        `🎯 Hitting Marked foes triggers +60% blast radius & +50% DMG! ⚡ Hitting Electrified foes fires 3 Overload arcs! Blasts near allies heal +${4 + nextLv} HP.`,
+      evoText: `Every rocket splits on impact into 3 bouncing MIRV cluster bomblets!`,
     },
     {
       id: 'chain_lightning',
-      name: 'Zapperoni Pizza Coils',
-      tag: 'Weapon · Team',
+      name: 'Arc Tesla',
+      tag: 'Chain AoE',
       tagClass: 'weapon',
-      icon: '🌩️',
+      icon: '⚡',
       maxLevel: 5,
+      evoName: 'Thunderstorm Conduit',
       describe: (nextLv) => {
         const hits = nextLv + 3;
-        const dmg = 34 + nextLv * 16;
-        return `Zaps ${hits} viruses with forked lightning for ${dmg} DMG (+25% vs frozen)! 🤝 TEAM: Bounces a Jump-Start bolt to a teammate (340px) for +20% Speed (2.5s) & -0.8s Dash CD!`;
+        const dmg = 38 + nextLv * 18;
+        return `Chains forked lightning across ${hits} enemies for ${dmg} DMG and Electrifies them for 3.5s.`;
       },
+      comboText: () =>
+        `⚡ Primes Cluster Rockets for Overload! ❄️ Chaining into Frozen foes arcs +2 extra jumps at +40% DMG! Final bolt jump-starts an ally (+25% Speed & -1s Dash CD).`,
+      evoText: `Calls down a Sky-Bolt Thunderstrike on the primary target + chains speed surges across all nearby allies!`,
     },
     {
-      id: 'nova_pulse',
-      name: 'Boop-a-Nova Belly Bump',
-      tag: 'Weapon · Team',
+      id: 'cryo_nova',
+      name: 'Cryo Nova',
+      tag: 'Control Spell',
       tagClass: 'weapon',
-      icon: '💥',
+      icon: '❄️',
       maxLevel: 5,
+      evoName: 'Absolute Zero Blizzard',
       describe: (nextLv) => {
-        const dmg = 48 + nextLv * 26;
-        const rad = 165 + nextLv * 40;
-        const cd = Math.max(1.75, 4.4 - nextLv * 0.45).toFixed(1);
-        const teamHeal = 8 + nextLv * 3;
-        return `Every ${cd}s blasts ${rad}px for ${dmg} AoE DMG & clears red shots (+2 HP/block). 🤝 TEAM: Heals teammates in the wave +${teamHeal} HP & boosts downed revives +35%!`;
+        const dmg = 52 + nextLv * 28;
+        const rad = 175 + nextLv * 38;
+        const slow = Math.min(60, 26 + nextLv * 7);
+        const cd = Math.max(1.85, 4.3 - nextLv * 0.42).toFixed(1);
+        return `Every ${cd}s blasts a ${rad}px frost wave (${dmg} DMG), Freezes foes (${slow}% slow, 4s), & shatters red enemy shots (+2 HP/block).`;
       },
+      comboText: (nextLv) =>
+        `❄️ ALL teammates deal +${15 + nextLv * 6}% DMG to Frozen foes (primes Railgun Shatter & Tesla Superconduct!). Heals allies in wave +${9 + nextLv * 3} HP & +40% revive!`,
+      evoText: `Double Echo Frost Ring + spawns a 3.2s swirling Blizzard Zone that chills & melts everything inside!`,
     },
     {
-      id: 'hull_plating',
-      name: 'Chonky Tin-Can Bumper',
-      tag: 'Tank · Team',
+      id: 'aegis_dome',
+      name: 'Aegis Dome',
+      tag: 'Defense · Tank',
       tagClass: '',
       icon: '🛡️',
-      maxLevel: 6,
-      describe: (nextLv) => {
-        const selfMit = Math.min(38, Math.round(nextLv * 6.5));
-        const regen = (nextLv * 1.5).toFixed(1);
-        const auraMit = Math.min(26, 8 + nextLv * 3);
-        return `+35 Max HP, +55 instant heal, -${selfMit}% DMG taken & +${regen} HP/s shield regen! 🤝 TEAM: Projects a 195px Protector Dome cutting teammates' damage taken by -${auraMit}%!`;
-      },
-    },
-    {
-      id: 'overclock',
-      name: 'Spicy Jalapeño Hyper-Core',
-      tag: 'Power · Team',
-      tagClass: '',
-      icon: '🔥',
-      maxLevel: 6,
-      describe: (nextLv) =>
-        `+${nextLv * 25}% ALL weapon DMG & +${nextLv * 10}% Crit Chance (2× Crit DMG)! 🤝 TEAM: Your Crits splash Spicy Hype to teammates within 260px (+15% Crit & +10% DMG for 3s)!`,
-    },
-    {
-      id: 'thrusters',
-      name: 'Fart-Rocket Turbo Zoomies',
-      tag: 'Speed · Team',
-      tagClass: '',
-      icon: '💨',
       maxLevel: 5,
+      evoName: 'Fortress Bastion',
       describe: (nextLv) => {
-        const dashDmg = 30 + nextLv * 22;
-        return `+${nextLv * 15}% speed, -18% Dash CD, & Dash blasts enemies you phase through (${dashDmg} DMG)! 🤝 TEAM: Dashing drops glowing Boost Rings giving teammates +30% Speed & -1s Dash CD!`;
+        const selfMit = Math.min(35, nextLv * 7);
+        const regen = (nextLv * 1.8).toFixed(1);
+        return `+40 Max HP, +60 instant heal, -${selfMit}% DMG taken, +${regen} HP/s shield regen & a kinetic Reflect Pulse when hit.`;
       },
+      comboText: (nextLv) =>
+        `🛡️ Projects a 205px Hex Dome: allies inside take -${Math.min(30, 10 + nextLv * 4)}% less DMG AND gain +15% Aegis Charge DMG!`,
+      evoText: `Expands to a golden 245px Bastion Dome that completely blocks 1 heavy hit every 5s for anyone inside!`,
     },
     {
-      id: 'cryo_rounds',
-      name: 'Brain-Freeze Slushie Fins',
-      tag: 'Freeze · Team',
+      id: 'orbital_blades',
+      name: 'Orbital Blades',
+      tag: 'Defense · Melee',
       tagClass: '',
-      icon: '❄️',
-      maxLevel: 4,
-      describe: (nextLv) => {
-        const slow = Math.min(60, 25 + nextLv * 9);
-        const amp = 12 + nextLv * 7;
-        const shatter = 28 + nextLv * 14;
-        return `Freezes viruses (${slow}% slow for 3s). 🤝 TEAM: ALL teammates deal +${amp}% DMG to frozen foes, and frozen deaths shatter for ${shatter} AoE DMG + heal nearby buddies +4 HP!`;
-      },
-    },
-    {
-      id: 'magnet_core',
-      name: 'Yoink-a-Tron Space Vacuum',
-      tag: 'Loot · Team',
-      tagClass: 'coop',
-      icon: '🧲',
+      icon: '🌟',
       maxLevel: 5,
+      evoName: 'Sawblade Tempest',
       describe: (nextLv) => {
-        const squadHeal = 4 + nextLv;
-        return `+${nextLv * 50}% orb pull & +${nextLv * 18}% Team XP! 🤝 TEAM: Every 8 orbs you yoink heals ALL teammates +${squadHeal} HP & surges EVERYONE's Fire Rate +12% for 2.2s!`;
+        const count = nextLv + 2;
+        const dmg = 28 + nextLv * 14;
+        return `Spins ${count} razor plasma blades in a tight protective ring (${dmg} DMG/slice) that chop red enemy shots out of the air.`;
       },
+      comboText: () =>
+        `🌟 Every chopped bullet zaps a +4 HP Shield Spark beam to your lowest-HP ally! Flying near another Orbital Blades ally syncs both rings for +45% spin speed!`,
+      evoText: `Golden plasma chakrams launch piercing Crescent Energy Waves whenever they chop a shot or slice a Boss/Elite!`,
     },
     {
       id: 'tether_beam',
-      name: 'BFF Laser Friendship Rope',
-      tag: 'Co-op · Team',
+      name: 'Repair Link',
+      tag: 'Co-op Support',
       tagClass: 'coop',
       icon: '🔗',
       maxLevel: 5,
+      evoName: 'Prismatic Squad Web',
       describe: (nextLv, isCoop) =>
         isCoop
-          ? `Connects to buddies (${300 + nextLv * 60}px) slicing viruses for ${16 + nextLv * 9} DMG! 🤝 TEAM: Heals linked buddies +${(2.5 + nextLv * 1.6).toFixed(1)} HP/s & boosts BOTH players' DMG by +${12 + nextLv * 4}% (doubles when both link!)`
-          : `Deploys Lil' Peanut Wingman UFO orbiting you and firing ${14 + nextLv * 7} DMG plasma bolts every ${Math.max(0.14, 0.55 - nextLv * 0.07).toFixed(2)}s!`,
+          ? `Links to allies within ${310 + nextLv * 60}px, regenerating them +${(3.0 + nextLv * 1.8).toFixed(1)} HP/s, boosting BOTH players' DMG +${15 + nextLv * 5}%, & slicing foes (${20 + nextLv * 10} DMG).`
+          : `Deploys an orbiting Wingman Drone firing ${18 + nextLv * 8} DMG plasma bolts every ${Math.max(0.14, 0.52 - nextLv * 0.07).toFixed(2)}s.`,
+      comboText: (nextLv, isCoop) =>
+        isCoop
+          ? `🔗 Mutual links double beam power! Whenever either linked ally triggers a Co-op Combo, both gain +20% Haste for 3s!`
+          : `🤖 Wingman shots deal +35% bonus DMG to Marked, Frozen, or Electrified enemies!`,
+      evoText: `Prismatic beam (+120px range), revives downed allies at range (+18%/s), & fires periodic Midpoint Shock Pulses!`,
+    },
+    {
+      id: 'thrusters',
+      name: 'Warp Thrusters',
+      tag: 'Utility · Mobility',
+      tagClass: 'coop',
+      icon: '💨',
+      maxLevel: 5,
+      evoName: 'Hyperdrive Singularity',
+      describe: (nextLv) => {
+        const dashDmg = 36 + nextLv * 24;
+        return `+${nextLv * 14}% speed, -16% Dash CD, +${nextLv * 45}% orb vacuum (+${nextLv * 12}% Team XP), & Phase Dash rams foes for ${dashDmg} DMG.`;
+      },
+      comboText: (nextLv) =>
+        `💨 Dashing drops glowing Warp Rings (+30% Speed, +20% Fire Rate & -1.2s Dash CD for allies)! Every 8 XP orbs heals ALL allies +${5 + nextLv} HP & surges Fire Rate +15%!`,
+      evoText: `Dashing spawns a 2.4s Gravity Singularity that pulls nearby enemies into a tight clump for huge team AoE combos!`,
     },
   ];
 
-  // Repeatable Apex Masteries offered when base upgrades are maxed (for Waves 40–100!)
+  // Repeatable Apex Masteries offered when base skills reach Lv 5 (for Waves 35–100!)
   const APEX_UPGRADES = [
     {
       id: 'apex_power',
-      name: 'Turbo Noodle Overdrive',
-      tag: 'Apex · Team',
+      name: 'Apex Power',
+      tag: 'Apex Mastery',
       tagClass: 'weapon',
       icon: '☄️',
       maxLevel: 99,
-      describe: (nextLv) => `Stack ${nextLv}: +10% weapon DMG, +2.5% Crit, & 🤝 TEAM +3% Aura DMG for everyone!`,
+      describe: (nextLv) => `Stack ${nextLv}: +12% ALL weapon DMG & +3% Crit Chance.`,
+      comboText: () => `🤝 Grants +4% Team Aura DMG to every player in the squad!`,
+      evoText: '',
     },
     {
       id: 'apex_hull',
-      name: 'Mega Marshmallow Hull',
-      tag: 'Apex · Team',
+      name: 'Apex Vitality',
+      tag: 'Apex Mastery',
       tagClass: '',
       icon: '💖',
       maxLevel: 99,
-      describe: (nextLv) => `Stack ${nextLv}: +20 Max HP, heals you +65 HP, & 🤝 TEAM heals ALL teammates +25 HP now!`,
+      describe: (nextLv) => `Stack ${nextLv}: +25 Max HP & instantly restores +70 HP.`,
+      comboText: () => `🤝 Instantly heals ALL living teammates +30 HP!`,
+      evoText: '',
     },
     {
       id: 'apex_haste',
-      name: 'Hyper-Caffeinated Clockwork',
-      tag: 'Apex · Team',
+      name: 'Apex Overdrive',
+      tag: 'Apex Mastery',
       tagClass: 'coop',
       icon: '⏱️',
       maxLevel: 99,
-      describe: (nextLv) => `Stack ${nextLv}: +7% attack speed & Dash recovery (+3% 🤝 TEAM haste for everyone)!`,
+      describe: (nextLv) => `Stack ${nextLv}: +8% Attack Speed & Dash cooldown recovery.`,
+      comboText: () => `🤝 Grants +4% Team Haste to every player in the squad!`,
+      evoText: '',
     },
   ];
   const ALL_UPGRADES = [...UPGRADES, ...APEX_UPGRADES];
 
   function defaultUpgrades() {
     return {
-      pulse_cannon: 1,
       plasma_rail: 0,
       homing_missiles: 0,
-      orbital_blades: 0,
       chain_lightning: 0,
-      nova_pulse: 0,
-      hull_plating: 0,
-      overclock: 0,
-      thrusters: 0,
-      cryo_rounds: 0,
-      magnet_core: 0,
+      cryo_nova: 0,
+      aegis_dome: 0,
+      orbital_blades: 0,
       tether_beam: 0,
+      thrusters: 0,
       apex_power: 0,
       apex_hull: 0,
       apex_haste: 0,
@@ -1368,7 +1362,8 @@
     particles: [],
     beams: [],
     novas: [],
-    boostRings: [], // Slipstream Zoomie Boost Rings dropped by Fart-Rocket Turbo Zoomies Dash!
+    boostRings: [], // Slipstream Warp Rings dropped by Warp Thrusters Dash!
+    zones: [], // Persistent animated Lv 5 Evolution zones: 'blizzard' | 'vortex' | 'ion'
     floatTexts: [],
     hazards: [],
     bossBeams: [],
@@ -1422,20 +1417,27 @@
       linkDmgBoost: 0,
       linkCount: 0,
       linkHealFxTimer: 0,
+      linkSurgeTimer: 0,
+      linkPulseTimer: 2.2,
       timeSinceHurt: 0,
       magOrbs: 0,
       magSurgeTimer: 0,
       railSuperchargeTimer: 0,
-      spicyHypeTimer: 0,
       zoomieTimer: 0,
+      zoomieBonus: 0,
+      zoomieHaste: 0,
       guardedMit: 0,
-      partyJamBonus: 0,
+      aegisCharge: 0,
+      aegisOwner: null,
+      bastionBlockCd: 0,
+      aegisReflectCd: 0,
+      bladeResonance: false,
       buffMask: 0,
       fireTimer: 0,
       railTimer: 2.0,
       missileTimer: 2.0,
       teslaTimer: 1.4,
-      novaTimer: 4.5,
+      novaTimer: 3.6,
       droneAngle: 0,
       droneFireTimer: 0.4,
       orbitAngle: rp.slot * (Math.PI / 2),
@@ -2176,7 +2178,7 @@
         Math.round(e.rot * 100) / 100,
         e.color,
         e.hitFlash > 0 ? 1 : 0,
-        e.chillTimer > 0 ? 1 : 0,
+        (e.chillTimer > 0 ? 1 : 0) | (e.markTimer > 0 ? 2 : 0) | (e.shockTimer > 0 ? 4 : 0),
         e.phase || 1,
         e.dying ? 1 : 0,
         e.phaseInvuln > 0 ? 1 : 0,
@@ -2185,14 +2187,14 @@
         e.sniperLock ? Math.round(e.sniperLock.angle * 100) / 100 : (e.chargeTelegraph && !e.isBoss ? Math.round(e.chargeTelegraph.angle * 100) / 100 : null),
         e.sniperLock ? Math.round(clamp(1 - e.sniperLock.timer / Math.max(0.01, e.sniperLock.maxTimer), 0, 1) * 100) / 100 : 0,
       ]),
-      bl: state.bullets.slice(0, 65).map((b) => [
+      bl: state.bullets.slice(0, 68).map((b) => [
         nx(b.x), ny(b.y), Math.round(b.radius), b.color,
-        b.kind === 'missile' ? 1 : 0,
+        b.kind === 'missile' ? 1 : (b.kind === 'bomblet' ? 2 : (b.kind === 'crescent' ? 3 : 0)),
         Math.round(Math.atan2(b.vy || 0, b.vx || 1) * 100) / 100,
       ]),
       eb: state.enemyBullets.slice(0, 60).map((b) => [nx(b.x), ny(b.y), Math.round(b.radius), b.color, b.bouncy ? 1 : 0, b.unblockable ? 1 : 0]),
       pk: state.pickups.slice(0, 60).map((pk) => [pk.kind === 'xp' ? 0 : 1, nx(pk.x), ny(pk.y), pk.pulling ? 1 : 0, pk.tier || 1]),
-      bm: state.beams.slice(0, 14).map((b) => [
+      bm: state.beams.slice(0, 16).map((b) => [
         nx(b.x1), ny(b.y1), nx(b.x2), ny(b.y2),
         Math.round(b.width), b.color,
         b.jagged ? 1 : (b.kind === 'rail' ? 2 : 0),
@@ -2208,6 +2210,11 @@
       br: state.boostRings.slice(0, 8).map((r) => [
         nx(r.x), ny(r.y), Math.round(r.r), r.color,
         Math.round(clamp(r.life / Math.max(0.01, r.maxLife), 0, 1) * 100) / 100,
+      ]),
+      zn: state.zones.slice(0, 10).map((z) => [
+        z.kind === 'blizzard' ? 0 : (z.kind === 'vortex' ? 1 : 2),
+        nx(z.x), ny(z.y), Math.round(z.r),
+        Math.round(clamp(z.life / Math.max(0.01, z.maxLife), 0, 1) * 100) / 100,
       ]),
     };
   }
@@ -2310,6 +2317,7 @@
       const isBoss = arr[0] === 'boss';
       const tier = isBoss ? (arr[12] || (s.b && s.b.t) || Math.max(1, Math.ceil(state.wave / 10))) : 0;
       const planet = isBoss ? PLANETS[clamp(tier - 1, 0, PLANETS.length - 1)] : null;
+      const stMask = arr[7] || 0;
       return {
         type: arr[0],
         isBoss,
@@ -2323,7 +2331,9 @@
         color: arr[5],
         veinColor: '#a3e635',
         hitFlash: arr[6] ? 0.08 : 0,
-        chillTimer: arr[7] ? 1 : 0,
+        chillTimer: (stMask & 1) ? 1 : 0,
+        markTimer: (stMask & 2) ? 1 : 0,
+        shockTimer: (stMask & 4) ? 1 : 0,
         phase: arr[8] || 1,
         dying: Boolean(arr[9]),
         phaseInvuln: arr[10] ? 0.5 : 0,
@@ -2336,12 +2346,13 @@
       };
     });
 
+    const blKinds = ['pulse', 'missile', 'bomblet', 'crescent'];
     state.bullets = s.bl.map((arr) => ({
       x: arr[0] * W,
       y: arr[1] * H,
       radius: arr[2],
       color: arr[3],
-      kind: arr[4] ? 'missile' : 'pulse',
+      kind: blKinds[arr[4]] || 'pulse',
       ang: arr[5] !== undefined ? arr[5] : 0,
     }));
 
@@ -2401,6 +2412,16 @@
       maxLife: 1,
     }));
 
+    const znKinds = ['blizzard', 'vortex', 'ion'];
+    state.zones = (s.zn || []).map((arr) => ({
+      kind: znKinds[arr[0]] || 'blizzard',
+      x: arr[1] * W,
+      y: arr[2] * H,
+      r: arr[3],
+      life: arr[4],
+      maxLife: 1,
+    }));
+
     if (s.b) {
       renderBossBarUI(state.wave, s.b.n, s.b.h, s.b.m, s.b.ph);
       renderBossCastUI(state.bossCast);
@@ -2437,17 +2458,37 @@
   }
 
   function rollPlayerDamage(p, base) {
-    const oc = p ? (p.upgrades.overclock || 0) : 0;
     const ap = p ? (p.upgrades.apex_power || 0) : 0;
     const teamAp = state.players.reduce((acc, pl) => acc + (!pl.downed && pl !== p ? (pl.upgrades.apex_power || 0) : 0), 0);
     const linkBoost = p ? (p.linkDmgBoost || 0) : 0;
     const railBoost = p && p.railSuperchargeTimer > 0 ? 0.25 : 0;
-    const spicyDmg = p && p.spicyHypeTimer > 0 ? 0.10 : 0;
-    const spicyCrit = p && p.spicyHypeTimer > 0 ? 0.15 : 0;
-    const mult = (1 + oc * 0.25 + ap * 0.10 + teamAp * 0.03 + railBoost + spicyDmg) * (1 + linkBoost);
-    const isCrit = Math.random() < Math.min(0.85, oc * 0.10 + ap * 0.025 + spicyCrit);
-    const dmg = Math.round(base * mult * (isCrit ? 2.0 : 1));
+    const aegisDmg = p && p.aegisCharge > 0 ? 0.15 : 0;
+    const mult = (1 + ap * 0.12 + teamAp * 0.04 + railBoost + aegisDmg) * (1 + linkBoost);
+    const critChance = Math.min(0.75, 0.10 + ap * 0.03);
+    const isCrit = Math.random() < critChance;
+    const dmg = Math.round(base * mult * (isCrit ? 1.85 : 1));
     return { dmg, isCrit };
+  }
+
+  // Repair Link Co-op Synergy: when either linked player triggers a combo reaction, surge ripples across the beam (+20% Haste, 3s)!
+  function triggerLinkConduitSurge(p) {
+    if (!p || state.players.length < 2 || (p.linkCount || 0) <= 0) return;
+    if (p._lastLinkSurge && state.time - p._lastLinkSurge < 1.2) return;
+    p._lastLinkSurge = state.time;
+    p.linkSurgeTimer = Math.max(p.linkSurgeTimer || 0, 3.0);
+    for (const o of state.players) {
+      if (o === p || o.downed || (o.linkCount || 0) <= 0) continue;
+      const lv1 = p.upgrades.tether_beam || 0;
+      const lv2 = o.upgrades.tether_beam || 0;
+      const tetherLv = Math.max(lv1, lv2);
+      if (tetherLv <= 0) continue;
+      const maxRange = 310 + tetherLv * 60 + (lv1 > 0 && lv2 > 0 ? 70 : 0) + (tetherLv >= 5 ? 120 : 0);
+      if (dist(p.x, p.y, o.x, o.y) <= maxRange) {
+        o.linkSurgeTimer = Math.max(o.linkSurgeTimer || 0, 3.0);
+        spawnParticles(o.x, o.y, '#fde047', 6, 150, 3.4, 'star');
+        spawnFloatText(o.x, o.y - 40, '🔗 LINK SURGE! +20% HASTE', '#fde047');
+      }
+    }
   }
 
   function spawnParticles(x, y, color, count = 10, speed = 160, size = 3.5, kind = 'dot') {
@@ -2557,6 +2598,7 @@
     state.beams = [];
     state.novas = [];
     state.boostRings = [];
+    state.zones = [];
     state.floatTexts = [];
     state.hazards = [];
     state.bossBeams = [];
@@ -2919,13 +2961,24 @@
 
   // ---- Harder Team Leveling -> PERSONAL Upgrade Drafts (Separate from Waves!) ----
   function addTeamXp(amount) {
-    const maxMag = Math.max(0, ...state.players.map((p) => p.upgrades.magnet_core || 0));
-    const mult = 1 + maxMag * 0.18;
+    const maxWarp = Math.max(0, ...state.players.map((p) => p.upgrades.thrusters || 0));
+    const mult = 1 + maxWarp * 0.12;
     state.xp += amount * mult;
 
     while (state.xp >= state.xpNeeded) {
+      const prevBlasterTier = getPrimaryBlasterTier(state.level);
       state.xp -= state.xpNeeded;
       state.level += 1;
+      const nextBlasterTier = getPrimaryBlasterTier(state.level);
+      if (nextBlasterTier > prevBlasterTier) {
+        const romans = ['', 'I', 'II', 'III', 'IV', 'V'];
+        for (const pl of state.players) {
+          if (!pl.downed) {
+            spawnParticles(pl.x, pl.y, '#fde047', 10, 175, 4, 'star');
+            spawnFloatText(pl.x, pl.y - 44, `⚡ BLASTERS MK-${romans[nextBlasterTier]}!`, '#fde047');
+          }
+        }
+      }
       if (state.level >= 10) awardAchievementToAll('ap_level_10');
       // Steeper, more rewarding XP curve so gaining levels feels earned across all 100 waves
       state.xpNeeded = Math.round(145 + state.level * 90 + Math.pow(state.level, 1.68) * 22);
@@ -3094,23 +3147,36 @@
     state.draftChoices.forEach((u, idx) => {
       const curLv = (myUpgrades && myUpgrades[u.id]) || 0;
       const nextLv = curLv + 1;
+      const isEvoPick = u.maxLevel === 5 && nextLv === 5 && Boolean(u.evoName);
       const card = document.createElement('button');
       card.type = 'button';
       card.className =
         'upgrade-card' +
         (idx === state.draftFocus ? ' focused' : '') +
-        (state.draftIsBoss ? ' boss-tier' : '');
-      const displayName = !isCoop && u.id === 'tether_beam' ? "Lil' Peanut Wingman UFO" : u.name;
-      const displayTag = !isCoop && u.id === 'tether_beam' ? 'Weapon' : u.tag;
+        (isEvoPick ? ' evo-tier' : state.draftIsBoss ? ' boss-tier' : '');
+      const displayName = !isCoop && u.id === 'tether_beam' ? 'Wingman Drone' : u.name;
+      const displayTag = isEvoPick
+        ? '★ MAX EVOLUTION'
+        : (!isCoop && u.id === 'tether_beam' ? 'Drone' : u.tag);
+      const comboHtml = u.comboText
+        ? `<div class="upg-combo">${u.comboText(nextLv, isCoop)}</div>`
+        : '';
+      const evoHtml = u.evoText
+        ? (isEvoPick
+          ? `<div class="upg-evo unlocked">★ UNLOCKS ${u.evoName.toUpperCase()}: ${u.evoText}</div>`
+          : `<div class="upg-evo">★ Lv 5 (${u.evoName}): ${u.evoText}</div>`)
+        : '';
       card.innerHTML = `
         <div class="upg-head">
           <div class="upg-icon">${u.icon}</div>
-          <span class="upg-tag ${u.tagClass}">${displayTag}</span>
+          <span class="upg-tag ${isEvoPick ? 'evo' : u.tagClass}">${displayTag}</span>
         </div>
         <div class="upg-name">${displayName}</div>
         <div class="upg-desc">${u.describe(nextLv, isCoop)}</div>
+        ${comboHtml}
+        ${evoHtml}
         <div class="upg-footer">
-          <span>${curLv === 0 ? 'NEW VISUAL GEAR' : `LV ${curLv} → LV ${nextLv}`}</span>
+          <span>${isEvoPick ? '★ LV 4 → MAX LV 5' : curLv === 0 ? 'NEW VISUAL GEAR' : `LV ${curLv} → LV ${nextLv}`}</span>
           <span>[${idx + 1}]</span>
         </div>
       `;
@@ -3164,22 +3230,29 @@
     if (!u) return;
 
     p.upgrades[u.id] = (p.upgrades[u.id] || 0) + 1;
+    const newLv = p.upgrades[u.id];
     entry.picked = true;
 
-    if (u.id === 'hull_plating') {
-      p.maxHp += 35;
-      if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 55);
+    if (u.id === 'aegis_dome') {
+      p.maxHp += 40;
+      if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 60);
     } else if (u.id === 'apex_hull') {
-      p.maxHp += 20;
-      if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 65);
-      // Mega Marshmallow Hull also heals ALL living teammates +25 HP!
+      p.maxHp += 25;
+      if (!p.downed) p.hp = Math.min(p.maxHp, p.hp + 70);
+      // Apex Vitality heals ALL living teammates +30 HP!
       state.players.forEach((o) => {
         if (o !== p && !o.downed) {
-          o.hp = Math.min(o.maxHp, o.hp + 25);
+          o.hp = Math.min(o.maxHp, o.hp + 30);
           spawnParticles(o.x, o.y, '#f472b6', 8, 130, 3.5, 'star');
-          spawnFloatText(o.x, o.y - 30, 'MARSHMALLOW +25 HP!', '#f9a8d4');
+          spawnFloatText(o.x, o.y - 30, '💖 VITALITY +30 HP!', '#f9a8d4');
         }
       });
+    }
+
+    if (u.maxLevel === 5 && newLv === 5 && u.evoName) {
+      state.novas.push({ x: p.x, y: p.y, r: 12, maxR: 130, color: '#fde047', life: 0.45, maxLife: 0.45, isBigNova: true });
+      spawnParticles(p.x, p.y, '#fde047', 16, 220, 4.4, 'star');
+      spawnFloatText(p.x, p.y - 46, `★ MAX EVO: ${u.evoName.toUpperCase()}!`, '#fde047');
     }
 
     SFX.xp();
@@ -3243,17 +3316,17 @@
   }
 
   function firePulseCannon(p) {
-    const lv = p.upgrades.pulse_cannon || 1;
-    const count = lv;
-    const spread = count === 1 ? 0 : Math.min(0.44, (count - 1) * 0.105);
-    const speed = 740;
-    const baseDmg = 16 + lv * 5;
+    const tier = getPrimaryBlasterTier(state.level);
+    const count = tier;
+    const spread = count === 1 ? 0 : Math.min(0.42, (count - 1) * 0.10);
+    const speed = 760;
+    const baseDmg = 14 + tier * 4;
     const midIdx = Math.floor(count / 2);
 
     for (let i = 0; i < count; i++) {
       const t = count === 1 ? 0 : i / (count - 1) - 0.5;
       const ang = p.angle + t * spread;
-      const isCenterHeavy = lv >= 4 && i === midIdx;
+      const isCenterHeavy = tier >= 4 && i === midIdx;
       state.bullets.push({
         kind: 'pulse',
         ownerId: p.id,
@@ -3261,8 +3334,8 @@
         y: p.y + Math.sin(ang) * 22,
         vx: Math.cos(ang) * speed,
         vy: Math.sin(ang) * speed,
-        radius: isCenterHeavy ? 7 : 5 + Math.min(1.5, (lv - 1) * 0.35),
-        damage: isCenterHeavy ? Math.round(baseDmg * 1.25) : baseDmg,
+        radius: isCenterHeavy ? 7 : 5 + Math.min(1.5, (tier - 1) * 0.35),
+        damage: isCenterHeavy ? Math.round(baseDmg * 1.3) : baseDmg,
         pierce: isCenterHeavy ? 1 : 0,
         color: p.glow,
         life: 1.05,
@@ -3275,44 +3348,84 @@
 
   function firePlasmaRail(p) {
     const lv = p.upgrades.plasma_rail;
+    const isEvo = lv >= 5; // ★ Lv 5 MAX EVOLUTION: Orbital Annihilator!
     // Always lock onto the strongest enemy anywhere on the map (Boss > highest-HP Elite/Virus)!
     const target = findStrongestEnemy(p.x, p.y);
     const ang = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.angle;
     const len = Math.hypot(W, H) + 120;
     const x2 = p.x + Math.cos(ang) * len;
     const y2 = p.y + Math.sin(ang) * len;
-    const width = 14 + lv * 4;
-    const baseDmg = 68 + lv * 34;
+    const width = 15 + lv * 4;
+    const baseDmg = 80 + lv * 38;
 
-    state.beams.push({
-      x1: p.x, y1: p.y, x2, y2,
-      width,
-      color: '#38bdf8',
-      kind: 'rail',
-      tx: target ? target.x : null,
-      ty: target ? target.y : null,
-      life: 0.30,
-      maxLife: 0.30,
-    });
-    p.fireKick = 0.16;
-    p.muzzleFlash = 0.16;
-    state.shake = Math.max(state.shake, 4 + lv * 0.8);
+    if (isEvo) {
+      // Twin parallel Orbital Annihilator beams!
+      const px = -Math.sin(ang) * 12;
+      const py = Math.cos(ang) * 12;
+      state.beams.push({
+        x1: p.x + px, y1: p.y + py, x2: x2 + px, y2: y2 + py,
+        width: width * 0.78, color: '#38bdf8', kind: 'rail',
+        tx: target ? target.x : null, ty: target ? target.y : null,
+        life: 0.34, maxLife: 0.34,
+      });
+      state.beams.push({
+        x1: p.x - px, y1: p.y - py, x2: x2 - px, y2: y2 - py,
+        width: width * 0.78, color: '#fde047', kind: 'rail',
+        tx: null, ty: null,
+        life: 0.34, maxLife: 0.34,
+      });
+    } else {
+      state.beams.push({
+        x1: p.x, y1: p.y, x2, y2,
+        width,
+        color: '#38bdf8',
+        kind: 'rail',
+        tx: target ? target.x : null,
+        ty: target ? target.y : null,
+        life: 0.30,
+        maxLife: 0.30,
+      });
+    }
+    p.fireKick = 0.17;
+    p.muzzleFlash = 0.17;
+    state.shake = Math.max(state.shake, 4.5 + lv * 0.9);
 
     const dx = x2 - p.x;
     const dy = y2 - p.y;
     const lenSq = dx * dx + dy * dy || 1;
+    let triggeredShatter = false;
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.dying) continue;
       const t = clamp(((e.x - p.x) * dx + (e.y - p.y) * dy) / lenSq, 0, 1);
-      if (dist(p.x + t * dx, p.y + t * dy, e.x, e.y) <= e.radius + width * 0.65) {
-        const hitDmg = (e.isBoss || e.isElite) ? Math.round(baseDmg * 1.35) : baseDmg;
+      if (dist(p.x + t * dx, p.y + t * dy, e.x, e.y) <= e.radius + width * (isEvo ? 0.85 : 0.65)) {
+        // 🎯 TARGET LOCK: Mark hit enemies (+25% ALL team DMG for 4.5s & primes Cluster Rockets Detonate!)
+        e.markTimer = Math.max(e.markTimer || 0, 4.5);
+        let hitDmg = (e.isBoss || e.isElite) ? Math.round(baseDmg * 1.4) : baseDmg;
+
+        // ❄️💥 CO-OP COMBO REACTION: SHATTER BLAST when Railgun hits a Frozen enemy (2× DMG + huge ice explosion!)
+        if (e.chillTimer > 0) {
+          hitDmg = Math.round(hitDmg * 2.0);
+          triggeredShatter = true;
+          const shR = 115;
+          state.novas.push({ x: e.x, y: e.y, r: 12, maxR: shR, color: '#bae6fd', life: 0.36, maxLife: 0.36, isBigNova: true });
+          spawnParticles(e.x, e.y, '#e0f2fe', 14, 260, 4.5, 'star');
+          spawnFloatText(e.x, e.y - e.radius - 16, '❄💥 SHATTER BLAST!', '#7dd3fc');
+          for (let k = state.enemies.length - 1; k >= 0; k--) {
+            const o = state.enemies[k];
+            if (!o || o === e || o.dying || o.hp <= 0) continue;
+            if (dist(e.x, e.y, o.x, o.y) <= shR + o.radius) {
+              damageEnemy(o, Math.round(baseDmg * 0.65), '#bae6fd', p, o.x, o.y);
+            }
+          }
+        }
         damageEnemy(e, hitDmg, '#7dd3fc', p, e.x, e.y, true);
         spawnParticles(e.x, e.y, '#7dd3fc', 6, 210, 3.8, 'star');
       }
     }
+    if (triggeredShatter) triggerLinkConduitSurge(p);
 
-    // 🤝 TEAM SYNERGY (Mega-Bzzzt Boss Zapper): Beam supercharges teammates it touches (+25% DMG & -1.2s Dash CD)!
+    // 🤝 CO-OP SYNERGY: Railgun beam supercharges teammates it touches (+25% DMG & -1.2s Dash CD)!
     for (const o of state.players) {
       if (o === p || o.downed) continue;
       const t = clamp(((o.x - p.x) * dx + (o.y - p.y) * dy) / lenSq, 0, 1);
@@ -3326,17 +3439,31 @@
       }
     }
 
-    // Focused high-energy railgun impact shockwave on the locked strongest target!
+    // Focused high-energy impact shockwave + ★ Lv 5 Ionized Burn Zone!
     if (target && !target.dying) {
-      const splashR = 44 + lv * 8;
-      state.novas.push({ x: target.x, y: target.y, r: 10, maxR: splashR, color: '#38bdf8', life: 0.26, maxLife: 0.26 });
+      const splashR = 48 + lv * 9;
+      state.novas.push({ x: target.x, y: target.y, r: 10, maxR: splashR, color: isEvo ? '#fde047' : '#38bdf8', life: 0.26, maxLife: 0.26 });
       spawnParticles(target.x, target.y, '#e0f2fe', 9, 230, 4.2, 'star');
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const e = state.enemies[i];
         if (e === target || e.dying) continue;
         if (dist(target.x, target.y, e.x, e.y) <= splashR + e.radius) {
-          damageEnemy(e, Math.round(baseDmg * 0.4), '#38bdf8', p, e.x, e.y);
+          damageEnemy(e, Math.round(baseDmg * 0.42), '#38bdf8', p, e.x, e.y);
         }
+      }
+      if (isEvo) {
+        state.zones.push({
+          kind: 'ion',
+          x: target.x,
+          y: target.y,
+          r: 82,
+          life: 1.6,
+          maxLife: 1.6,
+          owner: p,
+          dmg: Math.round(baseDmg * 0.32),
+          tickTimer: 0.22,
+        });
+        if (state.zones.length > 10) state.zones.shift();
       }
     }
     SFX.rail();
@@ -3344,6 +3471,7 @@
 
   function fireHomingMissiles(p) {
     const lv = p.upgrades.homing_missiles;
+    const isEvo = lv >= 5; // ★ Lv 5 MAX EVOLUTION: MIRV Carpet-Bomber!
     const count = lv + 1;
     for (let i = 0; i < count; i++) {
       const fan = count === 1 ? 0 : (i / (count - 1) - 0.5) * 1.45;
@@ -3355,12 +3483,13 @@
         y: p.y + Math.sin(ang) * 18,
         vx: Math.cos(ang) * 320,
         vy: Math.sin(ang) * 320,
-        speed: 480 + lv * 32,
-        radius: 8,
-        damage: 36 + lv * 16,
-        splashR: 52 + lv * 10,
-        teamHeal: 3 + lv,
-        color: '#fb923c',
+        speed: 495 + lv * 34,
+        radius: isEvo ? 9 : 8,
+        damage: 42 + lv * 18,
+        splashR: 56 + lv * 11,
+        teamHeal: 4 + lv,
+        isEvo,
+        color: isEvo ? '#fde047' : '#fb923c',
         life: 3.2,
       });
     }
@@ -3370,14 +3499,19 @@
 
   function fireChainLightning(p) {
     const lv = p.upgrades.chain_lightning;
+    const isEvo = lv >= 5; // ★ Lv 5 MAX EVOLUTION: Thunderstorm Conduit!
     const hitSet = new Set();
     let curX = p.x;
     let curY = p.y;
-    const baseDmg = 34 + lv * 16;
+    const baseDmg = 38 + lv * 18;
+    let maxHits = lv + 3;
+    let bonusJumpsAdded = 0;
+    let triggeredSuperconduct = false;
+    let firstTarget = null;
 
-    for (let j = 0; j < lv + 3; j++) {
+    for (let j = 0; j < maxHits; j++) {
       let best = null;
-      let bestD = j === 0 ? 390 : 275;
+      let bestD = j === 0 ? 410 : 290;
       for (const e of state.enemies) {
         if (hitSet.has(e) || e.hp <= 0 || e.dying) continue;
         const d = dist(curX, curY, e.x, e.y);
@@ -3385,61 +3519,125 @@
       }
       if (!best) break;
       hitSet.add(best);
-      const isOverload = best.chillTimer > 0;
-      const zapDmg = isOverload ? Math.round(baseDmg * 1.25) : baseDmg;
+      if (!firstTarget) firstTarget = best;
+
+      // ⚡ ELECTRIFY PRIMER: primes enemies for Cluster Rockets Overload & Cryo Flash Freeze!
+      best.shockTimer = Math.max(best.shockTimer || 0, 3.5);
+
+      // ❄️⚡ CO-OP COMBO REACTION: SUPERCONDUCTOR when chaining into a Frozen enemy (+40% DMG & +2 extra jumps!)
+      const isSuperconduct = best.chillTimer > 0;
+      if (isSuperconduct) {
+        triggeredSuperconduct = true;
+        if (bonusJumpsAdded < 4) {
+          maxHits += 2;
+          bonusJumpsAdded += 2;
+        }
+        spawnFloatText(best.x, best.y - best.radius - 14, '❄⚡ SUPERCONDUCT!', '#7dd3fc');
+      }
+      const zapDmg = isSuperconduct ? Math.round(baseDmg * 1.40) : baseDmg;
       state.beams.push({
         x1: curX, y1: curY, x2: best.x, y2: best.y,
-        width: 5.5 + lv * 0.9,
-        color: isOverload ? '#7dd3fc' : '#fde047',
+        width: 5.5 + lv * 0.9 + (isSuperconduct ? 2 : 0),
+        color: isSuperconduct ? '#7dd3fc' : '#fde047',
         jagged: true,
-        life: 0.24,
-        maxLife: 0.24,
+        life: 0.25,
+        maxLife: 0.25,
       });
-      spawnParticles(best.x, best.y, '#fef08a', 6, 190, 3.6, 'star');
+      spawnParticles(best.x, best.y, isSuperconduct ? '#7dd3fc' : '#fef08a', 6, 195, 3.6, 'star');
       if (!best.isBoss) {
-        best.vx *= 0.6;
-        best.vy *= 0.6;
+        best.vx *= 0.58;
+        best.vy *= 0.58;
       }
-      damageEnemy(best, zapDmg, '#fde047', p, best.x, best.y);
+      damageEnemy(best, zapDmg, isSuperconduct ? '#7dd3fc' : '#fde047', p, best.x, best.y);
       curX = best.x;
       curY = best.y;
     }
 
-    // 🤝 TEAM SYNERGY (Zapperoni Pizza Coils): Bounce a friendly Jump-Start bolt to a teammate (340px)!
-    if (hitSet.size > 0 && state.players.length >= 2) {
-      let buddy = null;
-      let bestBD = 340;
-      for (const o of state.players) {
-        if (o === p || o.downed) continue;
-        const bd = dist(curX, curY, o.x, o.y);
-        if (bd < bestBD) { bestBD = bd; buddy = o; }
+    // ★ Lv 5 MAX EVOLUTION: Sky-Bolt Thunderstrike from the top of the screen onto primary target!
+    if (isEvo && firstTarget && !firstTarget.dying) {
+      state.beams.push({
+        x1: firstTarget.x + rand(-24, 24), y1: 0,
+        x2: firstTarget.x, y2: firstTarget.y,
+        width: 14,
+        color: '#fef08a',
+        jagged: true,
+        life: 0.34,
+        maxLife: 0.34,
+      });
+      state.novas.push({ x: firstTarget.x, y: firstTarget.y, r: 10, maxR: 98, color: '#fde047', life: 0.32, maxLife: 0.32, isBigNova: true });
+      spawnParticles(firstTarget.x, firstTarget.y, '#fef08a', 12, 240, 4.4, 'star');
+      state.shake = Math.max(state.shake, 7);
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const o = state.enemies[i];
+        if (!o || o.dying || o.hp <= 0) continue;
+        if (dist(firstTarget.x, firstTarget.y, o.x, o.y) <= 98 + o.radius) {
+          o.shockTimer = Math.max(o.shockTimer || 0, 3.5);
+          damageEnemy(o, Math.round(baseDmg * 0.75), '#fef08a', p, o.x, o.y);
+        }
       }
-      if (buddy) {
+    }
+
+    if (triggeredSuperconduct) triggerLinkConduitSurge(p);
+
+    // 🤝 CO-OP SYNERGY: Jump-Start bolt to ally (Lv 5 chains through ALL nearby allies!)
+    if (hitSet.size > 0 && state.players.length >= 2) {
+      const jumpRange = isEvo ? 440 : 360;
+      const allies = state.players
+        .filter((o) => o !== p && !o.downed && dist(curX, curY, o.x, o.y) <= jumpRange)
+        .sort((a, b) => dist(curX, curY, a.x, a.y) - dist(curX, curY, b.x, b.y));
+      const targets = isEvo ? allies : allies.slice(0, 1);
+      let prevX = curX;
+      let prevY = curY;
+      for (const buddy of targets) {
         state.beams.push({
-          x1: curX, y1: curY, x2: buddy.x, y2: buddy.y,
-          width: 5.5,
+          x1: prevX, y1: prevY, x2: buddy.x, y2: buddy.y,
+          width: isEvo ? 6.5 : 5.5,
           color: '#38bdf8',
           jagged: true,
           life: 0.28,
           maxLife: 0.28,
         });
         buddy.zoomieTimer = Math.max(buddy.zoomieTimer || 0, 2.5);
-        buddy.dashCooldown = Math.max(0, (buddy.dashCooldown || 0) - 0.8);
-        spawnParticles(buddy.x, buddy.y, '#7dd3fc', 7, 150, 3.4, 'star');
-        spawnFloatText(buddy.x, buddy.y - 34, '⚡ ZAPPED! +20% SPD', '#7dd3fc');
+        buddy.zoomieBonus = Math.max(buddy.zoomieBonus || 0, 0.25);
+        buddy.dashCooldown = Math.max(0, (buddy.dashCooldown || 0) - 1.0);
+        spawnParticles(buddy.x, buddy.y, '#7dd3fc', 7, 155, 3.4, 'star');
+        spawnFloatText(buddy.x, buddy.y - 34, '⚡ JUMP-START! +25% SPD', '#7dd3fc');
+        prevX = buddy.x;
+        prevY = buddy.y;
       }
     }
     if (hitSet.size > 0) SFX.zap();
   }
 
-  function triggerNovaPulse(p) {
-    const lv = p.upgrades.nova_pulse;
-    const maxR = 165 + lv * 40;
-    const baseDmg = 48 + lv * 26;
-    // Massive Double-Ring Shockwave Nova!
-    state.novas.push({ x: p.x, y: p.y, r: 18, maxR, color: '#fde047', life: 0.42, maxLife: 0.42, isBigNova: true });
-    state.novas.push({ x: p.x, y: p.y, r: 8, maxR: Math.round(maxR * 0.72), color: p.glow, life: 0.34, maxLife: 0.34, isBigNova: true });
-    spawnParticles(p.x, p.y, '#fde047', 14, 240, 4.2, 'star');
+  function triggerCryoNova(p) {
+    const lv = p.upgrades.cryo_nova;
+    const isEvo = lv >= 5; // ★ Lv 5 MAX EVOLUTION: Absolute Zero Blizzard!
+    const maxR = 175 + lv * 38;
+    const baseDmg = 52 + lv * 28;
+    const chillPower = Math.min(0.60, 0.26 + lv * 0.07);
+
+    // Expanding crystalline Frost Shockwave Rings!
+    state.novas.push({ x: p.x, y: p.y, r: 18, maxR, color: '#38bdf8', life: 0.44, maxLife: 0.44, isBigNova: true });
+    state.novas.push({ x: p.x, y: p.y, r: 8, maxR: Math.round(maxR * 0.72), color: '#e0f2fe', life: 0.34, maxLife: 0.34, isBigNova: true });
+    if (isEvo) {
+      // Double Echo Ring + Persistent Swirling Blizzard Zone!
+      state.novas.push({ x: p.x, y: p.y, r: 4, maxR: Math.round(maxR * 1.15), color: '#7dd3fc', life: 0.56, maxLife: 0.56, isBigNova: true });
+      state.zones.push({
+        kind: 'blizzard',
+        x: p.x,
+        y: p.y,
+        r: 175,
+        life: 3.2,
+        maxLife: 3.2,
+        owner: p,
+        dmg: Math.round(baseDmg * 0.26),
+        lv,
+        chillPower,
+        tickTimer: 0.32,
+      });
+      if (state.zones.length > 10) state.zones.shift();
+    }
+    spawnParticles(p.x, p.y, '#bae6fd', 16, 250, 4.2, 'star');
     state.shake = Math.max(state.shake, 5 + lv * 0.8);
 
     let blockedCount = 0;
@@ -3447,51 +3645,66 @@
       const b = state.enemyBullets[i];
       if (b.unblockable) continue; // Purple-crimson heavy plague/sniper bolts pierce Nova!
       if (dist(p.x, p.y, b.x, b.y) <= maxR) {
-        spawnParticles(b.x, b.y, '#38bdf8', 5, 110, 3, 'star');
+        spawnParticles(b.x, b.y, '#7dd3fc', 5, 115, 3, 'star');
         state.enemyBullets.splice(i, 1);
         blockedCount++;
       }
     }
     if (blockedCount > 0) {
-      const healAmt = Math.min(10, blockedCount * 2);
+      const healAmt = Math.min(12, blockedCount * 2);
       p.hp = Math.min(p.maxHp, p.hp + healAmt);
       p.shieldFlash = 0.4;
       state.novas.push({ x: p.x, y: p.y, r: 24, maxR: 60, color: '#7dd3fc', life: 0.25, maxLife: 0.25 });
-      spawnFloatText(p.x, p.y - 38, `SHIELDED x${blockedCount} (+${healAmt} HP)`, '#7dd3fc');
+      spawnFloatText(p.x, p.y - 38, `❄️ FROZEN x${blockedCount} (+${healAmt} HP)`, '#7dd3fc');
       SFX.shield();
     }
 
-    // 🤝 TEAM SYNERGY (Boop-a-Nova Belly Bump): Group Hug heals teammates & boosts downed revives +35%!
-    const teamHeal = 8 + lv * 3;
+    // 🤝 CO-OP SYNERGY: Healing Frost Wave restores allies +(9 + lv*3) HP & boosts downed revives +40%!
+    const teamHeal = 9 + lv * 3;
     for (const o of state.players) {
       if (o === p) continue;
-      if (dist(p.x, p.y, o.x, o.y) <= maxR + 24) {
+      if (dist(p.x, p.y, o.x, o.y) <= maxR + 28) {
         if (o.downed) {
-          o.reviveProgress = Math.min(1, (o.reviveProgress || 0) + 0.35);
-          spawnParticles(o.x, o.y, '#fde047', 9, 150, 3.6, 'star');
-          spawnFloatText(o.x, o.y - 34, '💛 BOOP REVIVE +35%!', '#fde047');
+          o.reviveProgress = Math.min(1, (o.reviveProgress || 0) + 0.40);
+          spawnParticles(o.x, o.y, '#7dd3fc', 9, 150, 3.6, 'star');
+          spawnFloatText(o.x, o.y - 34, '❄️ REVIVE +40%!', '#bae6fd');
         } else {
           o.hp = Math.min(o.maxHp, o.hp + teamHeal);
           o.shieldFlash = 0.42;
           state.novas.push({ x: o.x, y: o.y, r: 6, maxR: 48, color: '#4ade80', life: 0.26, maxLife: 0.26 });
           spawnParticles(o.x, o.y, '#4ade80', 8, 145, 3.5, 'star');
-          spawnFloatText(o.x, o.y - 34, `💛 BOOP +${teamHeal} HP!`, '#86efac');
+          spawnFloatText(o.x, o.y - 34, `❄️ MED-WAVE +${teamHeal} HP!`, '#86efac');
         }
       }
     }
 
+    let triggeredFlashFreeze = false;
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.dying) continue;
       const d = dist(p.x, p.y, e.x, e.y);
       if (d <= maxR + e.radius) {
-        damageEnemy(e, baseDmg, '#fde047', p, e.x, e.y);
+        e.chillTimer = Math.max(e.chillTimer || 0, 4.0);
+        e.chillLv = Math.max(e.chillLv || 0, lv);
+        e.chillOwner = p;
+        e.chillPower = Math.max(e.chillPower || 0, chillPower);
+
+        // ⚡❄️ CO-OP COMBO REACTION: FLASH FREEZE on Electrified enemies (+35% bonus DMG!)
+        let hitDmg = baseDmg;
+        if (e.shockTimer > 0) {
+          hitDmg = Math.round(baseDmg * 1.35);
+          e.chillPower = Math.min(0.72, chillPower + 0.14);
+          triggeredFlashFreeze = true;
+          spawnFloatText(e.x, e.y - e.radius - 14, '⚡❄️ FLASH FREEZE!', '#bae6fd');
+        }
+        damageEnemy(e, hitDmg, '#7dd3fc', p, e.x, e.y);
         if (!e.isBoss && d > 1) {
-          e.vx += ((e.x - p.x) / d) * 310;
-          e.vy += ((e.y - p.y) / d) * 310;
+          e.vx += ((e.x - p.x) / d) * 320;
+          e.vy += ((e.y - p.y) / d) * 320;
         }
       }
     }
+    if (triggeredFlashFreeze) triggerLinkConduitSurge(p);
     SFX.nova();
   }
 
@@ -3543,16 +3756,21 @@
 
     let { dmg, isCrit } = rollPlayerDamage(sourcePlayer, baseDmg);
 
-    // Frost Shatter Vulnerability: Chilled enemies take +(12 + cryoLv*7)% bonus damage from ALL team hits!
+    // ❄️ Frozen Vulnerability: Frozen enemies take +(15 + lv*6)% bonus damage from ALL team hits!
     if (e.chillTimer > 0 && (e.chillLv || 0) > 0) {
-      const brittleMult = 1 + 0.12 + e.chillLv * 0.07;
+      const brittleMult = 1 + 0.15 + e.chillLv * 0.06;
       dmg = Math.round(dmg * brittleMult);
     }
 
-    // Boss burst-armor cap so bosses are real epic battles (Dome Railgun punches extra hard!)
+    // 🎯 Target Lock Vulnerability (Boss Railgun): Marked enemies take +25% bonus damage from ALL team hits!
+    if (e.markTimer > 0) {
+      dmg = Math.round(dmg * 1.25);
+    }
+
+    // Boss burst-armor cap so bosses are real epic battles (Boss Railgun punches extra hard!)
     if (e.isBoss) {
-      const capPct = isHeavyRail ? 0.025 : 0.014;
-      const maxHit = Math.max(isHeavyRail ? 105 : 48, Math.round(e.maxHp * capPct));
+      const capPct = isHeavyRail ? 0.028 : 0.015;
+      const maxHit = Math.max(isHeavyRail ? 120 : 52, Math.round(e.maxHp * capPct));
       dmg = Math.min(dmg, maxHit);
     }
 
@@ -3585,27 +3803,6 @@
 
     if (sourcePlayer) {
       sourcePlayer.damage += dealt;
-      const cryoLv = sourcePlayer.upgrades.cryo_rounds || 0;
-      if (cryoLv > 0) {
-        e.chillTimer = 3.0;
-        e.chillLv = Math.max(e.chillLv || 0, cryoLv);
-        e.chillOwner = sourcePlayer;
-        e.chillPower = Math.min(0.60, 0.25 + cryoLv * 0.09);
-      }
-      // 🤝 TEAM SYNERGY (Spicy Jalapeño Hyper-Core): Crits splash Spicy Hype (+15% Crit & +10% DMG) to buddies!
-      if (isCrit && (sourcePlayer.upgrades.overclock || 0) > 0 && state.players.length >= 2) {
-        for (const o of state.players) {
-          if (o === sourcePlayer || o.downed) continue;
-          if (dist(sourcePlayer.x, sourcePlayer.y, o.x, o.y) <= 260) {
-            o.spicyHypeTimer = 3.0;
-            if (!o._spicyFxCd || state.time - o._spicyFxCd > 2.0) {
-              o._spicyFxCd = state.time;
-              spawnParticles(o.x, o.y, '#fb923c', 6, 130, 3.2, 'star');
-              spawnFloatText(o.x, o.y - 34, '🔥 SPICY HYPE!', '#fdba74');
-            }
-          }
-        }
-      }
     }
 
     // 3-Phase WoW/Cuphead Boss Transitions at 66.6% and 33.3% HP!
@@ -3769,33 +3966,33 @@
       spawnEnemy('microbe', { x: e.x + rand(-10, 10), y: e.y + rand(-10, 10) });
     }
 
-    // Frost Shatter Explosion: chilled viruses burst in an icy nova that damages & chills nearby viruses!
+    // Frost Shatter Explosion: Frozen viruses burst in an icy nova that damages & chills nearby viruses + heals allies!
     if (!e.isBoss && e.chillTimer > 0 && (e.chillLv || 0) > 0 && !e._shattered) {
       e._shattered = true;
       const cLv = e.chillLv;
-      const shatterR = 65 + cLv * 12;
-      const shatterDmg = 28 + cLv * 14;
+      const shatterR = 72 + cLv * 12;
+      const shatterDmg = 36 + cLv * 16;
       state.novas.push({ x: e.x, y: e.y, r: 8, maxR: shatterR, color: '#7dd3fc', life: 0.30, maxLife: 0.30, isBigNova: true });
       spawnParticles(e.x, e.y, '#bae6fd', 12, 220, 4, 'star');
-      spawnFloatText(e.x, e.y - 24, 'SHATTER!', '#7dd3fc');
+      spawnFloatText(e.x, e.y - 24, '❄️ SHATTER!', '#7dd3fc');
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const o = state.enemies[i];
         if (!o || o === e || o.dying || o.hp <= 0) continue;
         if (dist(e.x, e.y, o.x, o.y) <= shatterR + o.radius) {
           o.chillTimer = Math.max(o.chillTimer || 0, 2.5);
           o.chillLv = Math.max(o.chillLv || 0, cLv);
-          o.chillPower = Math.max(o.chillPower || 0, Math.min(0.60, 0.25 + cLv * 0.09));
+          o.chillPower = Math.max(o.chillPower || 0, Math.min(0.60, 0.26 + cLv * 0.07));
           o.chillOwner = o.chillOwner || e.chillOwner;
           damageEnemy(o, shatterDmg, '#7dd3fc', e.chillOwner || null, o.x, o.y);
         }
       }
-      // 🤝 TEAM SYNERGY (Brain-Freeze Slushie Fins): Frozen shatter cools & heals nearby buddies +4 HP!
+      // 🤝 CO-OP SYNERGY: Frozen shatter cools & heals nearby allies +4 HP!
       for (const pl of state.players) {
         if (pl.downed) continue;
         if (dist(e.x, e.y, pl.x, pl.y) <= shatterR + 95 && pl.hp < pl.maxHp) {
           pl.hp = Math.min(pl.maxHp, pl.hp + 4);
           spawnParticles(pl.x, pl.y, '#7dd3fc', 4, 90, 2.8, 'star');
-          spawnFloatText(pl.x, pl.y - 30, '❄ SLUSHIE +4 HP', '#bae6fd');
+          spawnFloatText(pl.x, pl.y - 30, '❄️ SHATTER +4 HP', '#bae6fd');
         }
       }
     }
@@ -3862,20 +4059,51 @@
 
     p.timeSinceHurt = 0;
 
-    // Armor plating gives visual shield absorption + up to 38% reduction + Protector Dome team aura mitigation!
-    const armorLv = p.upgrades.hull_plating || 0;
+    // 🛡️ Aegis Dome & ★ Lv 5 Fortress Bastion Complete Block (blocks 1 heavy hit every 5s for anyone inside!)
+    const aegisLv = p.upgrades.aegis_dome || 0;
+    const domeOwner = p.aegisOwner || (aegisLv > 0 ? p : null);
+    if (domeOwner && (domeOwner.upgrades.aegis_dome || 0) >= 5 && (domeOwner.bastionBlockCd || 0) <= 0) {
+      domeOwner.bastionBlockCd = 5.0;
+      p.invuln = 0.65;
+      p.shieldFlash = 0.55;
+      domeOwner.shieldFlash = 0.55;
+      state.novas.push({ x: p.x, y: p.y, r: 16, maxR: 92, color: '#fde047', life: 0.34, maxLife: 0.34, isBigNova: true });
+      spawnParticles(p.x, p.y, '#fde047', 12, 200, 4, 'star');
+      spawnFloatText(p.x, p.y - 42, '🛡️ BASTION BLOCK!', '#fde047');
+      SFX.shield();
+      return;
+    }
+
     const domeMit = p.guardedMit || 0;
     let finalAmt = amount;
-    if (armorLv > 0 || domeMit > 0) {
-      const selfFactor = Math.max(0.62, 1 - armorLv * 0.065);
-      const domeFactor = Math.max(0.74, 1 - domeMit);
+    if (aegisLv > 0 || domeMit > 0) {
+      const selfFactor = Math.max(0.65, 1 - aegisLv * 0.07);
+      const domeFactor = Math.max(0.70, 1 - domeMit);
       const reduced = Math.max(5, Math.round(amount * selfFactor * domeFactor));
       const saved = amount - reduced;
       finalAmt = reduced;
-      p.shieldFlash = 0.34;
-      state.novas.push({ x: p.x, y: p.y, r: 16, maxR: 48, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
+      p.shieldFlash = 0.36;
+      state.novas.push({ x: p.x, y: p.y, r: 16, maxR: 54, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
       if (saved > 0) {
-        spawnFloatText(p.x, p.y - 46, domeMit > 0 && armorLv === 0 ? `🛡 GUARDED -${saved}` : `SHIELD -${saved}`, '#7dd3fc');
+        spawnFloatText(p.x, p.y - 46, domeMit > 0 && aegisLv === 0 ? `🛡️ AEGIS -${saved}` : `🛡️ SHIELD -${saved}`, '#7dd3fc');
+      }
+      // Kinetic Reflect Pulse: pushes back & zaps nearby viruses when Aegis absorbs a hit (1.8s CD)!
+      if (domeOwner && (domeOwner.aegisReflectCd || 0) <= 0) {
+        domeOwner.aegisReflectCd = 1.8;
+        const refR = 145;
+        state.novas.push({ x: domeOwner.x, y: domeOwner.y, r: 18, maxR: refR, color: '#38bdf8', life: 0.28, maxLife: 0.28, isBigNova: true });
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          if (!e || e.dying) continue;
+          const d = dist(domeOwner.x, domeOwner.y, e.x, e.y);
+          if (d <= refR + e.radius) {
+            if (!e.isBoss && d > 1) {
+              e.vx += ((e.x - domeOwner.x) / d) * 340;
+              e.vy += ((e.y - domeOwner.y) / d) * 340;
+            }
+            damageEnemy(e, 24 + (domeOwner.upgrades.aegis_dome || 1) * 14, '#7dd3fc', domeOwner, e.x, e.y);
+          }
+        }
       }
     }
 
@@ -4126,28 +4354,81 @@
       }
     }
 
-    // Pre-pass: Team Co-op Auras (Protector Dome, Party Blasters Jam, Apex Haste) & Slipstream Boost Rings!
+    // Pre-pass: Team Co-op Auras (Aegis Dome, Blade Resonance, Apex Overdrive) + Lv 5 Evolution Zones + Warp Rings!
     const teamApHaste = state.players.reduce((sum, pl) => sum + (pl.upgrades.apex_haste || 0), 0);
-    const teamHasteMult = Math.pow(0.97, teamApHaste);
+    const teamHasteMult = Math.pow(0.96, teamApHaste);
     for (const p of state.players) {
       p.guardedMit = 0;
-      p.partyJamBonus = 0;
+      p.aegisCharge = 0;
+      p.aegisOwner = null;
+      p.bladeResonance = false;
       if (p.downed || state.players.length < 2) continue;
       for (const o of state.players) {
         if (o === p || o.downed) continue;
         const d = dist(p.x, p.y, o.x, o.y);
-        const hullLv = o.upgrades.hull_plating || 0;
-        if (hullLv > 0 && d <= 195) {
-          p.guardedMit = Math.max(p.guardedMit, Math.min(0.26, 0.08 + hullLv * 0.03));
+        const aegisLv = o.upgrades.aegis_dome || 0;
+        const domeR = aegisLv >= 5 ? 245 : 205;
+        if (aegisLv > 0 && d <= domeR) {
+          const mit = Math.min(0.30, 0.10 + aegisLv * 0.04);
+          if (mit >= p.guardedMit) {
+            p.guardedMit = mit;
+            p.aegisOwner = o;
+          }
+          p.aegisCharge = 1; // +15% Aegis Charge DMG while fighting inside an ally's Aegis Dome!
         }
-        const pewLv = o.upgrades.pulse_cannon || 0;
-        if (pewLv > 0 && d <= 210) {
-          p.partyJamBonus = Math.max(p.partyJamBonus, pewLv * 0.04);
+        if ((p.upgrades.orbital_blades || 0) > 0 && (o.upgrades.orbital_blades || 0) > 0 && d <= 230) {
+          p.bladeResonance = true;
         }
       }
     }
 
-    // Update Fart-Rocket Slipstream Boost Rings (teammates fly through for +30% Speed & -1s Dash CD!)
+    // Update Persistent Animated Lv 5 Max Evolution Zones (Absolute Zero Blizzard, Hyperdrive Singularity, Ionized Burn!)
+    for (let i = state.zones.length - 1; i >= 0; i--) {
+      const z = state.zones[i];
+      z.life -= dt;
+      if (z.life <= 0) {
+        state.zones.splice(i, 1);
+        continue;
+      }
+      if (z.kind === 'vortex') {
+        // Hyperdrive Singularity: continuously pulls nearby non-boss enemies into a tight clump!
+        for (const e of state.enemies) {
+          if (e.dying || e.isBoss) continue;
+          const d = dist(e.x, e.y, z.x, z.y);
+          if (d < z.r + e.radius && d > 12) {
+            const pull = (1 - d / (z.r + e.radius + 40)) * 520 * dt;
+            e.vx += ((z.x - e.x) / d) * pull;
+            e.vy += ((z.y - e.y) / d) * pull;
+            e.x += ((z.x - e.x) / d) * 145 * dt;
+            e.y += ((z.y - e.y) / d) * 145 * dt;
+          }
+        }
+      }
+      z.tickTimer = (z.tickTimer || 0) - dt;
+      if (z.tickTimer <= 0) {
+        z.tickTimer = z.kind === 'ion' ? 0.22 : z.kind === 'blizzard' ? 0.32 : 0.35;
+        for (let j = state.enemies.length - 1; j >= 0; j--) {
+          const e = state.enemies[j];
+          if (!e || e.dying || e.hp <= 0) continue;
+          if (dist(e.x, e.y, z.x, z.y) <= z.r + e.radius) {
+            if (z.kind === 'blizzard') {
+              e.chillTimer = Math.max(e.chillTimer || 0, 3.0);
+              e.chillLv = Math.max(e.chillLv || 0, z.lv || 5);
+              e.chillPower = Math.max(e.chillPower || 0, z.chillPower || 0.60);
+              e.chillOwner = z.owner || e.chillOwner;
+              damageEnemy(e, z.dmg || 45, '#7dd3fc', z.owner || null, e.x, e.y);
+            } else if (z.kind === 'ion') {
+              damageEnemy(e, z.dmg || 65, '#38bdf8', z.owner || null, e.x, e.y, true);
+              spawnParticles(e.x, e.y, '#7dd3fc', 3, 130, 3, 'star');
+            } else if (z.kind === 'vortex') {
+              damageEnemy(e, z.dmg || 26, '#c084fc', z.owner || null, e.x, e.y);
+            }
+          }
+        }
+      }
+    }
+
+    // Update Warp Thrusters Slipstream Gates (teammates fly through for +30% Speed, +20% Fire Rate & -1.2s Dash CD!)
     for (let i = state.boostRings.length - 1; i >= 0; i--) {
       const r = state.boostRings[i];
       r.life -= dt;
@@ -4159,13 +4440,14 @@
       for (const p of state.players) {
         if (p.downed || p.id === r.ownerId) continue;
         if (dist(p.x, p.y, r.x, r.y) <= r.r + p.radius + 10) {
-          p.zoomieTimer = Math.max(p.zoomieTimer || 0, 2.5);
+          p.zoomieTimer = Math.max(p.zoomieTimer || 0, 3.0);
           p.zoomieBonus = Math.max(p.zoomieBonus || 0, 0.30);
-          p.dashCooldown = Math.max(0, (p.dashCooldown || 0) - 1.0);
-          p.shieldFlash = Math.max(p.shieldFlash || 0, 0.3);
-          state.novas.push({ x: r.x, y: r.y, r: 10, maxR: 56, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
+          p.zoomieHaste = Math.max(p.zoomieHaste || 0, 0.20);
+          p.dashCooldown = Math.max(0, (p.dashCooldown || 0) - 1.2);
+          p.shieldFlash = Math.max(p.shieldFlash || 0, 0.32);
+          state.novas.push({ x: r.x, y: r.y, r: 10, maxR: 58, color: '#38bdf8', life: 0.24, maxLife: 0.24 });
           spawnParticles(p.x, p.y, '#fde047', 8, 170, 3.6, 'star');
-          spawnFloatText(p.x, p.y - 38, '💨 ZOOMIES! +30% SPD', '#7dd3fc');
+          spawnFloatText(p.x, p.y - 38, '💨 WARP BOOST! +30% SPD', '#7dd3fc');
           SFX.dash();
           state.boostRings.splice(i, 1);
           consumed = true;
@@ -4187,37 +4469,49 @@
       if (p.dashInvuln > 0) p.dashInvuln = Math.max(0, p.dashInvuln - dt);
       if (p._dodgeFxCd > 0) p._dodgeFxCd = Math.max(0, p._dodgeFxCd - dt);
       if (p.linkHealFxTimer > 0) p.linkHealFxTimer = Math.max(0, p.linkHealFxTimer - dt);
+      if (p.linkSurgeTimer > 0) p.linkSurgeTimer = Math.max(0, p.linkSurgeTimer - dt);
+      if (p.linkPulseTimer > 0) p.linkPulseTimer = Math.max(0, p.linkPulseTimer - dt);
       if (p.magSurgeTimer > 0) p.magSurgeTimer = Math.max(0, p.magSurgeTimer - dt);
       if (p.railSuperchargeTimer > 0) p.railSuperchargeTimer = Math.max(0, p.railSuperchargeTimer - dt);
-      if (p.spicyHypeTimer > 0) p.spicyHypeTimer = Math.max(0, p.spicyHypeTimer - dt);
+      if (p.bastionBlockCd > 0) p.bastionBlockCd = Math.max(0, p.bastionBlockCd - dt);
+      if (p.aegisReflectCd > 0) p.aegisReflectCd = Math.max(0, p.aegisReflectCd - dt);
       if (p.zoomieTimer > 0) {
         p.zoomieTimer = Math.max(0, p.zoomieTimer - dt);
-        if (p.zoomieTimer <= 0) p.zoomieBonus = 0;
+        if (p.zoomieTimer <= 0) {
+          p.zoomieBonus = 0;
+          p.zoomieHaste = 0;
+        }
       }
       p.timeSinceHurt = (p.timeSinceHurt || 0) + dt;
       p.buffMask = (p.railSuperchargeTimer > 0 ? 1 : 0)
-        | (p.spicyHypeTimer > 0 ? 2 : 0)
+        | (p.linkSurgeTimer > 0 ? 2 : 0)
         | (p.zoomieTimer > 0 ? 4 : 0)
-        | (p.guardedMit > 0 ? 8 : 0)
-        | (p.partyJamBonus > 0 ? 16 : 0);
+        | ((p.guardedMit > 0 || p.aegisCharge > 0) ? 8 : 0)
+        | (p.bladeResonance ? 16 : 0)
+        | (p.magSurgeTimer > 0 ? 32 : 0);
 
-      // Armor Passive Shield Regen: regenerates +1.5 HP/s per level after avoiding hits for 3.5s!
-      const armorLv = p.upgrades.hull_plating || 0;
-      if (armorLv > 0 && !p.downed && p.timeSinceHurt >= 3.5 && p.hp < p.maxHp) {
-        p.hp = Math.min(p.maxHp, p.hp + armorLv * 1.5 * dt);
+      // Aegis Dome Passive Shield Regen: regenerates +1.8 HP/s per level after avoiding hits for 3.2s!
+      const aegisLv = p.upgrades.aegis_dome || 0;
+      if (aegisLv > 0 && !p.downed && p.timeSinceHurt >= 3.2 && p.hp < p.maxHp) {
+        p.hp = Math.min(p.maxHp, p.hp + aegisLv * 1.8 * dt);
       }
 
-      const magHaste = p.magSurgeTimer > 0 ? 0.88 : 1;
-      const partyJamMult = 1 / (1 + (p.partyJamBonus || 0));
-      const hasteMult = Math.pow(0.93, p.upgrades.apex_haste || 0) * magHaste * teamHasteMult * partyJamMult;
-      const zoomieSpeed = p.zoomieTimer > 0 ? (1 + (p.zoomieBonus || 0.20)) : 1;
-      const speedBoost = (1 + (p.upgrades.thrusters || 0) * 0.15) * zoomieSpeed;
-      const dashCdMax = Math.max(0.85, 3.0 * Math.pow(0.82, p.upgrades.thrusters || 0) * hasteMult);
+      const magHaste = p.magSurgeTimer > 0 ? 0.85 : 1;
+      const linkHaste = p.linkSurgeTimer > 0 ? 0.80 : 1;
+      const warpGateHaste = 1 / (1 + (p.zoomieHaste || 0));
+      const hasteMult = Math.pow(0.92, p.upgrades.apex_haste || 0) * magHaste * linkHaste * warpGateHaste * teamHasteMult;
+      const zoomieSpeed = p.zoomieTimer > 0 ? (1 + (p.zoomieBonus || 0.25)) : 1;
+      const speedBoost = (1 + (p.upgrades.thrusters || 0) * 0.14) * zoomieSpeed;
+      const dashCdMax = Math.max(0.85, 3.0 * Math.pow(0.84, p.upgrades.thrusters || 0) * hasteMult);
 
       if (p.downed) {
         const helper = state.players.find((o) => o !== p && !o.downed && dist(p.x, p.y, o.x, o.y) < 78);
-        if (helper) {
-          p.reviveProgress += dt / 2.2;
+        // ★ Lv 5 Repair Link Prismatic Squad Web can revive downed allies at range (+18%/s)!
+        const remoteReviver = !helper
+          ? state.players.find((o) => o !== p && !o.downed && (o.upgrades.tether_beam || 0) >= 5 && dist(p.x, p.y, o.x, o.y) <= 680)
+          : null;
+        if (helper || remoteReviver) {
+          p.reviveProgress += helper ? (dt / 2.2) : (dt * 0.18);
           if (p.reviveProgress >= 1) {
             p.downed = false;
             p.reviveProgress = 0;
@@ -4225,8 +4519,9 @@
             p.invuln = 2.0;
             p.shieldFlash = 0.45;
             spawnCartoonBurst(p.x, p.y, p.glow, false);
-            spawnFloatText(p.x, p.y - 26, 'REVIVED!', '#5eead4');
-            if (helper && helper.id) room.awardPlayerAchievement(helper.id, 'ap_team_revive');
+            spawnFloatText(p.x, p.y - 26, remoteReviver ? '🔗 LINK REVIVED!' : 'REVIVED!', '#5eead4');
+            const rev = helper || remoteReviver;
+            if (rev && rev.id) room.awardPlayerAchievement(rev.id, 'ap_team_revive');
             SFX.levelUp();
           }
         } else {
@@ -4266,19 +4561,36 @@
         const dy = moveY || Math.sin(p.angle);
         const dm = Math.hypot(dx, dy) || 1;
         // High-velocity Phase Dash: faster, further forward burst + 100% damage immunity!
-        const dashSpeed = Math.round(1080 * (1 + (p.upgrades.thrusters || 0) * 0.04));
-        // Fart-Rocket Turbo Zoomies Co-op: drop a glowing Slipstream Boost Ring behind you for teammates!
-        if ((p.upgrades.thrusters || 0) > 0) {
+        const thLv = p.upgrades.thrusters || 0;
+        const dashSpeed = Math.round(1080 * (1 + thLv * 0.045));
+        // Warp Thrusters Co-op: drop a glowing Slipstream Warp Ring behind you for teammates!
+        if (thLv > 0) {
           state.boostRings.push({
             x: p.x,
             y: p.y,
-            r: 30,
+            r: 32,
             color: p.glow || '#7dd3fc',
             ownerId: p.id,
-            life: 4.0,
-            maxLife: 4.0,
+            life: 4.2,
+            maxLife: 4.2,
           });
           if (state.boostRings.length > 8) state.boostRings.shift();
+          // ★ Lv 5 MAX EVOLUTION (Hyperdrive Singularity): spawn a 2.4s Gravity Vortex clumping nearby enemies!
+          if (thLv >= 5) {
+            state.zones.push({
+              kind: 'vortex',
+              x: p.x,
+              y: p.y,
+              r: 175,
+              life: 2.4,
+              maxLife: 2.4,
+              owner: p,
+              dmg: 28,
+              tickTimer: 0.3,
+            });
+            if (state.zones.length > 10) state.zones.shift();
+            spawnFloatText(p.x, p.y - 36, '🌀 SINGULARITY!', '#c084fc');
+          }
         }
         p.vx = (dx / dm) * dashSpeed;
         p.vy = (dy / dm) * dashSpeed;
@@ -4296,7 +4608,6 @@
       const moveMag = Math.hypot(moveX, moveY);
       p.thrusting = moveMag > 0.08;
       if (p.thrusting && p.dashTimer <= 0) {
-        // Thruster exhaust points OPPOSITE the direction you are steering!
         p.thrustAngle = Math.atan2(-moveY, -moveX);
         p.thrustPower = clamp(moveMag, 0.35, 1);
       } else if (p.dashTimer > 0) {
@@ -4307,14 +4618,12 @@
 
       if (p.dashTimer <= 0) {
         if (moveMag > 0.05) {
-          // Crisp, responsive target-velocity steering (fast turns, zero ice-skating drift!)
           const targetVx = moveX * maxSpeed;
           const targetVy = moveY * maxSpeed;
           const turnRate = 1 - Math.exp(-15.5 * dt);
           p.vx += (targetVx - p.vx) * turnRate;
           p.vy += (targetVy - p.vy) * turnRate;
         } else {
-          // Clean, predictable brake on release so you stop right where you want
           const stopDrag = Math.pow(0.04, dt);
           p.vx *= stopDrag;
           p.vy *= stopDrag;
@@ -4352,10 +4661,11 @@
         }
       }
 
-      // Personal Weapons (scaled by Apex Haste & Magnet Surge!)
+      // Personal Weapons & Spells (8 Focused Core Skills + Auto-Scaling Built-in Pulse Blasters!)
       const hasLiveEnemies = state.enemies.some((e) => !e.dying);
       p.fireTimer -= dt;
-      const pulseInterval = Math.max(0.08, (0.23 - ((p.upgrades.pulse_cannon || 1) - 1) * 0.025) * hasteMult);
+      const blasterTier = getPrimaryBlasterTier(state.level);
+      const pulseInterval = Math.max(0.08, (0.23 - (blasterTier - 1) * 0.024) * hasteMult);
       if (((state.autoFire && hasLiveEnemies) || inp.fire) && p.fireTimer <= 0) {
         firePulseCannon(p);
         p.fireTimer = pulseInterval;
@@ -4365,7 +4675,7 @@
         p.railTimer -= dt;
         if (p.railTimer <= 0 && hasLiveEnemies) {
           firePlasmaRail(p);
-          p.railTimer = Math.max(0.75, (2.65 - p.upgrades.plasma_rail * 0.32) * hasteMult);
+          p.railTimer = Math.max(0.8, (2.5 - p.upgrades.plasma_rail * 0.30) * hasteMult);
         }
       }
 
@@ -4373,7 +4683,7 @@
         p.missileTimer -= dt;
         if (p.missileTimer <= 0 && hasLiveEnemies) {
           fireHomingMissiles(p);
-          p.missileTimer = Math.max(0.75, (2.35 - p.upgrades.homing_missiles * 0.24) * hasteMult);
+          p.missileTimer = Math.max(0.75, (2.3 - p.upgrades.homing_missiles * 0.24) * hasteMult);
         }
       }
 
@@ -4381,25 +4691,27 @@
         p.teslaTimer -= dt;
         if (p.teslaTimer <= 0 && hasLiveEnemies) {
           fireChainLightning(p);
-          p.teslaTimer = Math.max(0.45, (1.55 - p.upgrades.chain_lightning * 0.16) * hasteMult);
+          p.teslaTimer = Math.max(0.45, (1.5 - p.upgrades.chain_lightning * 0.16) * hasteMult);
         }
       }
 
-      if (p.upgrades.nova_pulse > 0) {
+      if (p.upgrades.cryo_nova > 0) {
         p.novaTimer -= dt;
         if (p.novaTimer <= 0) {
-          triggerNovaPulse(p);
-          p.novaTimer = Math.max(1.75, (4.4 - p.upgrades.nova_pulse * 0.45) * hasteMult);
+          triggerCryoNova(p);
+          p.novaTimer = Math.max(1.85, (4.3 - p.upgrades.cryo_nova * 0.42) * hasteMult);
         }
       }
 
-      // Balanced Super Star-Saws at exact 40% orbit radius (116px) — halved star count (3..7)!
+      // 🌟 Orbital Blades (Tight 116px protective ring · Blade Resonance +45% spin · ★ Lv 5 Sawblade Tempest Crescents!)
       if (p.upgrades.orbital_blades > 0) {
         const orbLv = p.upgrades.orbital_blades;
+        const isEvo = orbLv >= 5;
         const orbRadius = STAR_SAW_RADIUS;
-        const orbCount = orbLv + 2; // 3, 4, 5, 6, 7 supercharged razor star-saws!
+        const orbCount = orbLv + 2; // 3, 4, 5, 6, 7 razor plasma blades!
         const sawHitR = 19 + orbLv * 1.2;
-        p.orbitAngle += (2.8 + orbLv * 0.40) * dt;
+        const resMult = p.bladeResonance ? 1.45 : 1;
+        p.orbitAngle += (2.8 + orbLv * 0.42) * resMult * dt;
         for (let k = 0; k < orbCount; k++) {
           const oa = p.orbitAngle + (k / orbCount) * Math.PI * 2;
           const ox = p.x + Math.cos(oa) * orbRadius;
@@ -4419,19 +4731,29 @@
                 spawnParticles(hitX, hitY, '#fde047', 7, 215, 4.2, 'star');
                 spawnParticles(hitX, hitY, '#ffffff', 3, 145, 5.0, 'puff');
                 SFX.slice();
-                damageEnemy(e, 24 + orbLv * 12, '#fde047', p, hitX, hitY);
+                damageEnemy(e, 28 + orbLv * 14, '#fde047', p, hitX, hitY);
+                // ★ Lv 5 Sawblade Tempest: slicing a Boss or Elite launches a piercing golden Crescent Wave!
+                if (isEvo && (e.isBoss || e.isElite) && (!p._crescentCd || state.time - p._crescentCd > 0.45)) {
+                  p._crescentCd = state.time;
+                  const ca = Math.atan2(e.y - p.y, e.x - p.x);
+                  state.bullets.push({
+                    kind: 'crescent', ownerId: p.id, x: ox, y: oy,
+                    vx: Math.cos(ca) * 560, vy: Math.sin(ca) * 560,
+                    radius: 14, damage: 72, pierce: 4, color: '#fde047', life: 0.85,
+                  });
+                }
               }
             }
           }
           for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
             const b = state.enemyBullets[i];
-            if (b.unblockable) continue; // Purple-crimson heavy plague/sniper bolts pierce Star-Saws!
+            if (b.unblockable) continue; // Purple-crimson heavy plague/sniper bolts pierce Orbital Blades!
             if (dist(ox, oy, b.x, b.y) < b.radius + sawHitR) {
               p.shieldFlash = 0.26;
               state.novas.push({ x: b.x, y: b.y, r: 4, maxR: 26, color: '#7dd3fc', life: 0.18, maxLife: 0.18 });
               spawnParticles(b.x, b.y, '#7dd3fc', 6, 125, 3.2, 'star');
               if (Math.random() < 0.3) spawnFloatText(b.x, b.y - 12, 'SLICED!', '#7dd3fc');
-              // Co-op Shield Spark: slicing an enemy shot zaps +3 HP to lowest-HP living teammate!
+              // Co-op Shield Spark: slicing an enemy shot zaps +4 HP to lowest-HP living teammate!
               if (state.players.length >= 2) {
                 let buddy = null;
                 let lowestRatio = 2;
@@ -4444,15 +4766,25 @@
                   }
                 }
                 if (buddy) {
-                  buddy.hp = Math.min(buddy.maxHp, buddy.hp + 3);
+                  buddy.hp = Math.min(buddy.maxHp, buddy.hp + 4);
                   buddy.shieldFlash = Math.max(buddy.shieldFlash || 0, 0.35);
                   state.beams.push({
                     x1: b.x, y1: b.y, x2: buddy.x, y2: buddy.y,
                     width: 4, color: '#7dd3fc', life: 0.22, maxLife: 0.22,
                   });
                   spawnParticles(buddy.x, buddy.y, '#7dd3fc', 4, 110, 3, 'star');
-                  spawnFloatText(buddy.x, buddy.y - 32, '🛡 +3 HP', '#7dd3fc');
+                  spawnFloatText(buddy.x, buddy.y - 32, '🛡️ +4 HP', '#7dd3fc');
                 }
+              }
+              // ★ Lv 5 Sawblade Tempest: chopping a bullet launches a piercing Crescent Energy Wave outward!
+              if (isEvo && (!p._crescentCd || state.time - p._crescentCd > 0.32)) {
+                p._crescentCd = state.time;
+                const ca = Math.atan2(b.y - p.y, b.x - p.x);
+                state.bullets.push({
+                  kind: 'crescent', ownerId: p.id, x: b.x, y: b.y,
+                  vx: Math.cos(ca) * 580, vy: Math.sin(ca) * 580,
+                  radius: 14, damage: 68, pierce: 4, color: '#fde047', life: 0.85,
+                });
               }
               SFX.shield();
               state.enemyBullets.splice(i, 1);
@@ -4461,28 +4793,34 @@
         }
       }
 
+      // Solo Wingman Drone (deals +35% bonus DMG to Marked/Frozen/Electrified foes!)
       if (state.players.length === 1 && p.upgrades.tether_beam > 0) {
         const lv = p.upgrades.tether_beam;
-        p.droneAngle += 1.9 * dt;
+        p.droneAngle += 2.0 * dt;
         const dx = p.x + Math.cos(p.droneAngle) * 56;
         const dy = p.y + Math.sin(p.droneAngle) * 56;
         p.droneFireTimer -= dt;
         if (p.droneFireTimer <= 0) {
-          const t = findNearestEnemy(dx, dy, 420);
+          const t = findNearestEnemy(dx, dy, 450);
           if (t) {
             const ang = Math.atan2(t.y - dy, t.x - dx);
+            const primed = (t.chillTimer > 0 || t.markTimer > 0 || t.shockTimer > 0);
+            const baseDroneDmg = 18 + lv * 8;
             state.bullets.push({
               kind: 'pulse', ownerId: p.id, x: dx, y: dy,
-              vx: Math.cos(ang) * 580, vy: Math.sin(ang) * 580,
-              radius: 4.5, damage: 14 + lv * 7, color: '#fcd34d', life: 0.9,
+              vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620,
+              radius: primed ? 6 : 4.8,
+              damage: primed ? Math.round(baseDroneDmg * 1.35) : baseDroneDmg,
+              color: primed ? '#fde047' : '#fcd34d',
+              life: 0.95,
             });
-            p.droneFireTimer = Math.max(0.14, (0.55 - lv * 0.07) * hasteMult);
+            p.droneFireTimer = Math.max(0.14, (0.52 - lv * 0.07) * hasteMult);
           }
         }
       }
     }
 
-    // Co-op Plasma Link: Partner HP Regen + Damage Boost for BOTH + Level-Scaled Beam Slicing!
+    // 🔗 Co-op Repair Link: Partner HP Regen + Damage Boost for BOTH + Level-Scaled Beam Slicing + ★ Lv 5 Midpoint Pulses!
     for (const p of state.players) {
       p.linkDmgBoost = 0;
       p.linkCount = 0;
@@ -4497,21 +4835,22 @@
           const tetherLv = Math.max(lv1, lv2);
           if (tetherLv <= 0 || p1.downed || p2.downed) continue;
           const isMutual = lv1 > 0 && lv2 > 0;
+          const isEvo = tetherLv >= 5;
           const combinedLv = lv1 + lv2;
-          const maxRange = 300 + tetherLv * 60 + (isMutual ? 70 : 0);
+          const maxRange = 310 + tetherLv * 60 + (isMutual ? 70 : 0) + (isEvo ? 120 : 0);
           if (dist(p1.x, p1.y, p2.x, p2.y) > maxRange) continue;
 
           p1.linkCount += 1;
           p2.linkCount += 1;
 
-          // Damage boost for BOTH linked teammates (stronger when BOTH have Plasma Link, plus multi-link resonance!)
-          const pairBoost = isMutual ? (0.20 + combinedLv * 0.035) : (0.12 + tetherLv * 0.04);
-          p1.linkDmgBoost = Math.min(0.70, Math.max(p1.linkDmgBoost, pairBoost) + (p1.linkCount > 1 ? 0.06 : 0));
-          p2.linkDmgBoost = Math.min(0.70, Math.max(p2.linkDmgBoost, pairBoost) + (p2.linkCount > 1 ? 0.06 : 0));
+          // Damage boost for BOTH linked teammates (doubles when BOTH have Repair Link, plus multi-link resonance!)
+          const pairBoost = isMutual ? (0.24 + combinedLv * 0.04) : (0.15 + tetherLv * 0.05);
+          p1.linkDmgBoost = Math.min(0.75, Math.max(p1.linkDmgBoost, pairBoost) + (p1.linkCount > 1 ? 0.06 : 0));
+          p2.linkDmgBoost = Math.min(0.75, Math.max(p2.linkDmgBoost, pairBoost) + (p2.linkCount > 1 ? 0.06 : 0));
 
-          // Slow HP regeneration for the OTHER player powered by the caster's Plasma Link level!
+          // HP regeneration for the OTHER player powered by the caster's Repair Link level!
           if (lv1 > 0 && p2.hp < p2.maxHp) {
-            const regen = (2.5 + lv1 * 1.6) * dt;
+            const regen = (3.0 + lv1 * 1.8) * dt;
             p2.hp = Math.min(p2.maxHp, p2.hp + regen);
             if (p2.linkHealFxTimer <= 0) {
               p2.linkHealFxTimer = 1.25;
@@ -4520,7 +4859,7 @@
             }
           }
           if (lv2 > 0 && p1.hp < p1.maxHp) {
-            const regen = (2.5 + lv2 * 1.6) * dt;
+            const regen = (3.0 + lv2 * 1.8) * dt;
             p1.hp = Math.min(p1.maxHp, p1.hp + regen);
             if (p1.linkHealFxTimer <= 0) {
               p1.linkHealFxTimer = 1.25;
@@ -4531,8 +4870,8 @@
 
           // Beam enemy slicing (scales with level & mutual double-link!)
           const owner = lv1 >= lv2 ? p1 : p2;
-          const sliceRadius = 10 + tetherLv * 2 + (isMutual ? 4 : 0);
-          const sliceDmg = 16 + tetherLv * 9 + (isMutual ? combinedLv * 4 : 0);
+          const sliceRadius = 11 + tetherLv * 2 + (isMutual ? 4 : 0);
+          const sliceDmg = 20 + tetherLv * 10 + (isMutual ? combinedLv * 5 : 0);
           const dx = p2.x - p1.x;
           const dy = p2.y - p1.y;
           const lenSq = dx * dx + dy * dy || 1;
@@ -4547,15 +4886,49 @@
               }
             }
           }
+
+          // ★ Lv 5 Prismatic Squad Web: periodic golden Midpoint Shock Pulse!
+          if (isEvo && owner.linkPulseTimer <= 0) {
+            owner.linkPulseTimer = 2.1;
+            const mx = (p1.x + p2.x) * 0.5;
+            const my = (p1.y + p2.y) * 0.5;
+            const pRad = 125;
+            state.novas.push({ x: mx, y: my, r: 10, maxR: pRad, color: '#fef08a', life: 0.34, maxLife: 0.34, isBigNova: true });
+            spawnParticles(mx, my, '#fef08a', 10, 190, 3.8, 'star');
+            for (let i = state.enemies.length - 1; i >= 0; i--) {
+              const e = state.enemies[i];
+              if (!e || e.dying) continue;
+              if (dist(mx, my, e.x, e.y) <= pRad + e.radius) {
+                damageEnemy(e, 70 + combinedLv * 10, '#fef08a', owner, e.x, e.y);
+              }
+            }
+          }
         }
       }
     }
 
-    // Update Player Bullets
+    // Update Player Bullets (Pulse Blasters, Cluster Rockets, ★ Lv 5 MIRV Bomblets, & ★ Lv 5 Sawblade Crescents!)
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
       b.life -= dt;
-      if (b.life <= 0) { state.bullets.splice(i, 1); continue; }
+      if (b.life <= 0) {
+        if (b.kind === 'bomblet') {
+          const owner = state.players.find((pl) => pl.id === b.ownerId) || null;
+          const sr = b.splashR || 54;
+          state.novas.push({ x: b.x, y: b.y, r: 6, maxR: sr, color: '#fb923c', life: 0.24, maxLife: 0.24, isBigNova: true });
+          spawnCartoonBurst(b.x, b.y, '#f97316', false);
+          for (let k = state.enemies.length - 1; k >= 0; k--) {
+            const o = state.enemies[k];
+            if (!o || o.dying || o.hp <= 0) continue;
+            if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
+              damageEnemy(o, b.damage, '#fb923c', owner, o.x, o.y);
+            }
+          }
+          SFX.pop();
+        }
+        state.bullets.splice(i, 1);
+        continue;
+      }
 
       if (b.kind === 'missile') {
         const target = findNearestEnemy(b.x, b.y, 760);
@@ -4569,7 +4942,6 @@
           b.vx = Math.cos(nextAng) * b.speed;
           b.vy = Math.sin(nextAng) * b.speed;
         }
-        // Subtle rocket smoke puff trail
         if (Math.random() < dt * 24) {
           state.particles.push({
             x: b.x - (b.vx / (b.speed || 400)) * 9,
@@ -4580,6 +4952,9 @@
             size: rand(2.5, 4.2), kind: 'puff',
           });
         }
+      } else if (b.kind === 'bomblet') {
+        b.vx *= Math.pow(0.18, dt);
+        b.vy *= Math.pow(0.18, dt);
       }
 
       b.x += b.vx * dt;
@@ -4595,37 +4970,104 @@
         if (b._hitSet && b._hitSet.has(e)) continue;
         if (dist(b.x, b.y, e.x, e.y) <= b.radius + e.radius) {
           const owner = state.players.find((pl) => pl.id === b.ownerId) || null;
-          damageEnemy(e, b.damage, b.color, owner, b.x, b.y);
           if (b.kind === 'missile') {
-            // Fiery Explosive Rocket AoE Splash!
-            const sr = b.splashR || 62;
-            state.novas.push({ x: b.x, y: b.y, r: 8, maxR: sr, color: '#fb923c', life: 0.28, maxLife: 0.28, isBigNova: true });
-            spawnCartoonBurst(b.x, b.y, '#f97316', false);
+            // 🎯💥 CO-OP COMBO REACTION: PRECISION DETONATION on Marked enemies (+60% radius & +50% blast DMG!)
+            const isDetonate = e.markTimer > 0;
+            // ⚡💥 CO-OP COMBO REACTION: OVERLOAD NOVA on Electrified enemies (fires 3 lightning arcs outward!)
+            const isOverload = e.shockTimer > 0;
+            const blastMult = isDetonate ? 1.5 : 1.0;
+            const sr = Math.round((b.splashR || 64) * (isDetonate ? 1.6 : 1.0));
+            const directDmg = Math.round(b.damage * blastMult);
+
+            damageEnemy(e, directDmg, isDetonate ? '#fde047' : b.color, owner, b.x, b.y);
+            state.novas.push({
+              x: b.x, y: b.y, r: 8, maxR: sr,
+              color: isDetonate ? '#fde047' : '#fb923c',
+              life: 0.30, maxLife: 0.30, isBigNova: true,
+            });
+            spawnCartoonBurst(b.x, b.y, isDetonate ? '#fde047' : '#f97316', isDetonate);
+            if (isDetonate) {
+              spawnFloatText(b.x, b.y - 26, '🎯💥 DETONATED!', '#fde047');
+              triggerLinkConduitSurge(owner);
+            }
+
             for (let k = state.enemies.length - 1; k >= 0; k--) {
               const o = state.enemies[k];
               if (!o || o === e || o.dying || o.hp <= 0) continue;
               if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
-                damageEnemy(o, Math.round(b.damage * 0.65), '#fb923c', owner, o.x, o.y);
+                damageEnemy(o, Math.round(directDmg * 0.65), '#fb923c', owner, o.x, o.y);
               }
             }
-            // Kaboom Co-op: rocket blast within 140px of teammates heals them +(3 + lv) HP!
+
+            if (isOverload) {
+              spawnFloatText(b.x, b.y - 42, '⚡💥 OVERLOAD!', '#7dd3fc');
+              triggerLinkConduitSurge(owner);
+              const zapTargets = state.enemies
+                .filter((o) => o && o !== e && !o.dying && o.hp > 0 && dist(b.x, b.y, o.x, o.y) <= 230)
+                .sort((a, c) => dist(b.x, b.y, a.x, a.y) - dist(b.x, b.y, c.x, c.y))
+                .slice(0, 3);
+              for (const zt of zapTargets) {
+                state.beams.push({
+                  x1: b.x, y1: b.y, x2: zt.x, y2: zt.y,
+                  width: 5.5, color: '#fde047', jagged: true, life: 0.24, maxLife: 0.24,
+                });
+                damageEnemy(zt, Math.round(b.damage * 0.72), '#fde047', owner, zt.x, zt.y);
+              }
+            }
+
+            // ★ Lv 5 MAX EVOLUTION (MIRV Carpet-Bomber): splits into 3 bouncing cluster bomblets!
+            if (b.isEvo) {
+              const baseA = rand(0, Math.PI * 2);
+              for (let m = 0; m < 3; m++) {
+                const ma = baseA + (m / 3) * Math.PI * 2;
+                state.bullets.push({
+                  kind: 'bomblet',
+                  ownerId: b.ownerId,
+                  x: b.x + Math.cos(ma) * 14,
+                  y: b.y + Math.sin(ma) * 14,
+                  vx: Math.cos(ma) * 260,
+                  vy: Math.sin(ma) * 260,
+                  radius: 6,
+                  damage: Math.round(b.damage * 0.55),
+                  splashR: 56,
+                  color: '#fde047',
+                  life: 0.44,
+                });
+              }
+            }
+
+            // 🤝 Co-op Blast Heal: rocket blast within 145px of teammates heals them +(4 + lv) HP!
             if (state.players.length >= 2) {
-              const teamHeal = b.teamHeal || 4;
+              const teamHeal = b.teamHeal || 5;
               for (const ally of state.players) {
                 if (ally === owner || ally.downed) continue;
-                if (dist(b.x, b.y, ally.x, ally.y) <= 140) {
+                if (dist(b.x, b.y, ally.x, ally.y) <= 145) {
                   ally.hp = Math.min(ally.maxHp, ally.hp + teamHeal);
                   ally.shieldFlash = Math.max(ally.shieldFlash || 0, 0.28);
                   state.novas.push({ x: ally.x, y: ally.y, r: 6, maxR: 40, color: '#4ade80', life: 0.22, maxLife: 0.22 });
                   spawnParticles(ally.x, ally.y, '#4ade80', 5, 115, 3.2, 'star');
-                  spawnFloatText(ally.x, ally.y - 34, `🎉 +${teamHeal} HP!`, '#86efac');
+                  spawnFloatText(ally.x, ally.y - 34, `🚀 +${teamHeal} HP`, '#86efac');
                 }
               }
             }
             state.bullets.splice(i, 1);
             break;
+          } else if (b.kind === 'bomblet') {
+            const sr = b.splashR || 56;
+            state.novas.push({ x: b.x, y: b.y, r: 6, maxR: sr, color: '#fde047', life: 0.24, maxLife: 0.24, isBigNova: true });
+            spawnCartoonBurst(b.x, b.y, '#fb923c', false);
+            for (let k = state.enemies.length - 1; k >= 0; k--) {
+              const o = state.enemies[k];
+              if (!o || o.dying || o.hp <= 0) continue;
+              if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
+                damageEnemy(o, b.damage, '#fde047', owner, o.x, o.y);
+              }
+            }
+            state.bullets.splice(i, 1);
+            break;
           } else {
-            spawnParticles(b.x, b.y, b.color, 5, 115, 2.8, 'puff');
+            damageEnemy(e, b.damage, b.color, owner, b.x, b.y);
+            spawnParticles(b.x, b.y, b.color, b.kind === 'crescent' ? 7 : 5, 130, b.kind === 'crescent' ? 3.5 : 2.8, b.kind === 'crescent' ? 'star' : 'puff');
             if ((b.pierce || 0) > 0) {
               b.pierce -= 1;
               if (!b._hitSet) b._hitSet = new Set();
@@ -4691,7 +5133,9 @@
       const e = state.enemies[i];
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.hitBounce > 0) e.hitBounce = Math.max(0, e.hitBounce - dt);
-      if (e.chillTimer > 0) e.chillTimer -= dt;
+      if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
+      if (e.markTimer > 0) e.markTimer = Math.max(0, e.markTimer - dt);
+      if (e.shockTimer > 0) e.shockTimer = Math.max(0, e.shockTimer - dt);
 
       // Satisfying Multi-Explosion Cartoon Boss Death Sequence!
       if (e.isBoss && e.dying) {
@@ -4922,7 +5366,7 @@
             const thLv = p.upgrades.thrusters || 0;
             if (thLv > 0 && (!e._dashHitCd || state.time - e._dashHitCd > 0.3)) {
               e._dashHitCd = state.time;
-              damageEnemy(e, 30 + thLv * 22, '#38bdf8', p, e.x, e.y);
+              damageEnemy(e, 36 + thLv * 24, '#38bdf8', p, e.x, e.y);
               spawnParticles(e.x, e.y, '#7dd3fc', 8, 220, 4, 'star');
               if (!e.isBoss && d > 0.01) {
                 e.vx -= (dx / d) * 240;
@@ -5014,7 +5458,7 @@
       let nearest = null;
       let bestD = Infinity;
       for (const p of livingPlayers) {
-        const pMag = superPull ? Infinity : 120 * (1 + (p.upgrades.magnet_core || 0) * 0.50);
+        const pMag = superPull ? Infinity : 120 * (1 + (p.upgrades.thrusters || 0) * 0.45);
         const d = dist(pk.x, pk.y, p.x, p.y);
         if (d < pMag && d < bestD) { bestD = d; nearest = p; }
       }
@@ -5037,18 +5481,18 @@
           if (pk.kind === 'xp') {
             addTeamXp(pk.value);
             if (tier >= 3) spawnFloatText(nearest.x, nearest.y - 24, `+${pk.value} XP!`, orbColor);
-            // Yoink-a-Tron Squad Pulse: every 8 XP orbs heals ALL living players +(4 + lv) HP & surges EVERYONE's Fire Rate +12%!
-            const magLv = nearest.upgrades.magnet_core || 0;
-            if (magLv > 0) {
+            // Warp Thrusters Squad Overdrive Pulse: every 8 XP orbs heals ALL living players +(5 + lv) HP & surges Fire Rate +15%!
+            const warpLv = nearest.upgrades.thrusters || 0;
+            if (warpLv > 0) {
               nearest.magOrbs = (nearest.magOrbs || 0) + 1;
               if (nearest.magOrbs >= 8) {
                 nearest.magOrbs = 0;
-                const squadHeal = 4 + magLv;
-                state.novas.push({ x: nearest.x, y: nearest.y, r: 10, maxR: 88, color: '#f472b6', life: 0.30, maxLife: 0.30, isBigNova: true });
+                const squadHeal = 5 + warpLv;
+                state.novas.push({ x: nearest.x, y: nearest.y, r: 10, maxR: 92, color: '#f472b6', life: 0.30, maxLife: 0.30, isBigNova: true });
                 spawnParticles(nearest.x, nearest.y, '#fda4af', 10, 185, 3.8, 'star');
                 for (const pl of state.players) {
                   if (pl.downed) continue;
-                  pl.magSurgeTimer = 2.2;
+                  pl.magSurgeTimer = 2.5;
                   pl.hp = Math.min(pl.maxHp, pl.hp + squadHeal);
                   pl.shieldFlash = Math.max(pl.shieldFlash || 0, 0.28);
                   if (pl !== nearest) {
@@ -5057,10 +5501,10 @@
                       width: 4.5, color: '#f472b6', life: 0.28, maxLife: 0.28,
                     });
                     spawnParticles(pl.x, pl.y, '#fde047', 6, 140, 3.2, 'star');
-                    spawnFloatText(pl.x, pl.y - 36, `🧲 YOINK +${squadHeal} HP!`, '#f9a8d4');
+                    spawnFloatText(pl.x, pl.y - 36, `⚡ OVERDRIVE +${squadHeal} HP!`, '#f9a8d4');
                   }
                 }
-                spawnFloatText(nearest.x, nearest.y - 38, `🧲 SQUAD YOINK +${squadHeal} HP!`, '#fda4af');
+                spawnFloatText(nearest.x, nearest.y - 38, `⚡ SQUAD PULSE +${squadHeal} HP!`, '#fda4af');
               }
             }
             SFX.xp();
@@ -6127,19 +6571,151 @@
       ctx.setLineDash([]);
       ctx.restore();
 
-      // Crisp centered BOOST badge
+      // Crisp centered WARP badge
       ctx.font = '800 11px "Fredoka", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 3;
-      ctx.strokeText('💨 ZOOM', 0, 1);
+      ctx.strokeText('💨 WARP', 0, 1);
       ctx.fillStyle = '#fef08a';
-      ctx.fillText('💨 ZOOM', 0, 1);
+      ctx.fillText('💨 WARP', 0, 1);
       ctx.restore();
     }
 
-    // Upgraded Co-op Plasma Link: Level-Scaled Visuals + Clear 1P / 2P Dual / 3P+ Web Origin + Heal & Damage Boost FX!
+    // Persistent Animated ★ Lv 5 Max Evolution Zones (Absolute Zero Blizzard · Hyperdrive Singularity · Ionized Burn!)
+    for (const z of state.zones) {
+      const a = clamp(z.life / Math.max(0.01, z.maxLife), 0, 1);
+      const fade = clamp(a * 1.5, 0, 0.95);
+      ctx.save();
+      ctx.translate(z.x, z.y);
+      ctx.globalAlpha = fade;
+      if (z.kind === 'blizzard') {
+        const bg = ctx.createRadialGradient(0, 0, 10, 0, 0, z.r);
+        bg.addColorStop(0, 'rgba(186, 230, 253, 0.28)');
+        bg.addColorStop(0.75, 'rgba(56, 189, 248, 0.14)');
+        bg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling frost storm ring + 6 rotating crystalline snowflake spokes!
+        ctx.save();
+        ctx.rotate(state.time * 1.35);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([14, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.42)';
+        ctx.lineWidth = 2.2;
+        for (let k = 0; k < 6; k++) {
+          const sa = (k / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(sa) * z.r * 0.88, Math.sin(sa) * z.r * 0.88);
+          ctx.stroke();
+          ctx.fillStyle = '#e0f2fe';
+          drawFourPointStar(Math.cos(sa) * z.r * 0.65, Math.sin(sa) * z.r * 0.65, 8);
+        }
+        ctx.restore();
+      } else if (z.kind === 'vortex') {
+        // Hyperdrive Singularity Gravity Well!
+        const vg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.r);
+        vg.addColorStop(0, 'rgba(15, 23, 42, 0.78)');
+        vg.addColorStop(0.32, 'rgba(168, 85, 247, 0.34)');
+        vg.addColorStop(0.75, 'rgba(56, 189, 248, 0.16)');
+        vg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = vg;
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inward-spiraling gravity arms!
+        ctx.save();
+        ctx.rotate(-state.time * 4.4);
+        for (let arm = 0; arm < 4; arm++) {
+          const baseA = (arm / 4) * Math.PI * 2;
+          ctx.strokeStyle = arm % 2 === 0 ? 'rgba(192, 132, 252, 0.78)' : 'rgba(56, 189, 248, 0.68)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let s = 0; s <= 12; s++) {
+            const frac = s / 12;
+            const sr = z.r * (1 - frac * 0.88);
+            const sa = baseA + frac * 2.1;
+            if (s === 0) ctx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+            else ctx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#090d16';
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15 + Math.sin(state.time * 14) * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // Boss Railgun ★ Lv 5 Ionized Plasma Burn Zone!
+        const ig = ctx.createRadialGradient(0, 0, 4, 0, 0, z.r);
+        ig.addColorStop(0, 'rgba(224, 242, 254, 0.45)');
+        ig.addColorStop(0.6, 'rgba(56, 189, 248, 0.24)');
+        ig.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, z.r * (0.9 + Math.sin(state.time * 18) * 0.06), state.time * 3, state.time * 3 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (Math.sin(state.time * 28 + z.x) > -0.2) {
+          const a1 = state.time * 7;
+          drawJaggedLine(Math.cos(a1) * z.r * 0.65, Math.sin(a1) * z.r * 0.65, -Math.cos(a1) * z.r * 0.65, -Math.sin(a1) * z.r * 0.65, '#fef08a', 2.4);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Animated Boss Railgun Lock-On Laser Sightline (charges up right before firing!)
+    for (const p of state.players) {
+      if (p.downed || (p.upgrades.plasma_rail || 0) <= 0) continue;
+      if (p.railTimer !== undefined && p.railTimer > 0 && p.railTimer <= 0.52) {
+        const tgt = findStrongestEnemy(p.x, p.y);
+        if (tgt) {
+          const prog = clamp(1 - p.railTimer / 0.52, 0, 1);
+          const isEvo = (p.upgrades.plasma_rail || 0) >= 5;
+          ctx.save();
+          ctx.strokeStyle = isEvo ? `rgba(253, 224, 71, ${(0.25 + prog * 0.6).toFixed(2)})` : `rgba(56, 189, 248, ${(0.25 + prog * 0.6).toFixed(2)})`;
+          ctx.lineWidth = 1.6 + prog * 2.4;
+          ctx.setLineDash([10, 8]);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(tgt.x, tgt.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Shrinking targeting lock ring around the strongest enemy!
+          ctx.translate(tgt.x, tgt.y);
+          ctx.rotate(state.time * 5);
+          ctx.strokeStyle = isEvo ? '#fde047' : '#7dd3fc';
+          ctx.lineWidth = 2.4;
+          const lockR = tgt.radius + 10 + (1 - prog) * 26;
+          ctx.beginPath();
+          ctx.arc(0, 0, lockR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 🔗 Co-op Repair Link: Level-Scaled Visuals + Clear 1P / 2P Dual / 3P+ Web Origin + Heal & Damage Boost FX!
     if (state.players.length >= 2) {
       const linkEdges = [];
       const adj = new Map();
@@ -6154,7 +6730,7 @@
           const tetherLv = Math.max(lv1, lv2);
           if (tetherLv <= 0 || p1.downed || p2.downed) continue;
           const isMutual = lv1 > 0 && lv2 > 0;
-          const maxRange = 300 + tetherLv * 60 + (isMutual ? 70 : 0);
+          const maxRange = 310 + tetherLv * 60 + (isMutual ? 70 : 0) + (tetherLv >= 5 ? 120 : 0);
           if (dist(p1.x, p1.y, p2.x, p2.y) > maxRange) continue;
           linkEdges.push({ p1, p2, lv1, lv2, tetherLv, isMutual, combinedLv: lv1 + lv2 });
           if (!adj.has(p1.id)) adj.set(p1.id, []);
@@ -6162,13 +6738,13 @@
           adj.get(p1.id).push(p2.id);
           adj.get(p2.id).push(p1.id);
 
-          const pairBoost = isMutual ? (0.20 + (lv1 + lv2) * 0.035) : (0.12 + tetherLv * 0.04);
+          const pairBoost = isMutual ? (0.24 + (lv1 + lv2) * 0.04) : (0.15 + tetherLv * 0.05);
           const m1 = linkMetaByPlayer.get(p1.id) || { count: 0, emitLv: lv1, receivingHeal: false, boost: 0 };
           const m2 = linkMetaByPlayer.get(p2.id) || { count: 0, emitLv: lv2, receivingHeal: false, boost: 0 };
           m1.count += 1;
           m2.count += 1;
-          m1.boost = Math.min(0.70, Math.max(m1.boost, pairBoost) + (m1.count > 1 ? 0.06 : 0));
-          m2.boost = Math.min(0.70, Math.max(m2.boost, pairBoost) + (m2.count > 1 ? 0.06 : 0));
+          m1.boost = Math.min(0.75, Math.max(m1.boost, pairBoost) + (m1.count > 1 ? 0.06 : 0));
+          m2.boost = Math.min(0.75, Math.max(m2.boost, pairBoost) + (m2.count > 1 ? 0.06 : 0));
           if (lv2 > 0) m1.receivingHeal = true;
           if (lv1 > 0) m2.receivingHeal = true;
           linkMetaByPlayer.set(p1.id, m1);
@@ -6907,6 +7483,44 @@
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      } else if (b.kind === 'bomblet') {
+        // ★ Lv 5 MIRV Cluster Bomblet (spinning fiery micro-grenade with blinking core!)
+        ctx.rotate(state.time * 16);
+        ctx.fillStyle = '#fb923c';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = Math.floor(state.time * 24) % 2 === 0 ? '#fef08a' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (b.kind === 'crescent') {
+        // ★ Lv 5 Sawblade Tempest Piercing Golden Crescent Energy Wave!
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, -1.1, 1.1);
+        ctx.arc(-5, 0, 13, 1.1, -1.1, true);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(2, 0, 14, -1.05, 1.05);
+        ctx.arc(-3, 0, 10, 1.05, -1.05, true);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(2, 0, 12.2, -0.75, 0.75);
+        ctx.stroke();
       } else {
         // Glowing Elongated Plasma Laser Bolt!
         const len = Math.max(11, b.radius * 2.5);
@@ -7071,23 +7685,39 @@
       return;
     }
 
-    // Visual Co-op Aura: Chonky Tin-Can Bumper 195px Protector Dome (cuts teammates' damage taken!)
-    if (up.hull_plating > 0 && state.players.length >= 2) {
-      const domeR = 195;
+    // 🛡️ Visual Co-op Aura: Aegis Dome (205px cyan Hex Dome; expands to 245px golden Fortress Bastion at Lv 5!)
+    if (up.aegis_dome > 0) {
+      const isBastion = up.aegis_dome >= 5;
+      const domeR = state.players.length >= 2 ? (isBastion ? 245 : 205) : (isBastion ? 68 : 54);
       const domePulse = 1 + Math.sin(state.time * 3.5 + p.slot) * 0.012;
       ctx.save();
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.045)';
+      ctx.fillStyle = isBastion ? 'rgba(253, 224, 71, 0.055)' : 'rgba(56, 189, 248, 0.05)';
       ctx.beginPath();
       ctx.arc(0, 0, domeR * domePulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.rotate(state.time * 0.35);
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.36)';
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([12, 10]);
+      ctx.strokeStyle = isBastion ? 'rgba(253, 224, 71, 0.52)' : 'rgba(125, 211, 252, 0.42)';
+      ctx.lineWidth = isBastion ? 3.2 : 2.4;
+      ctx.setLineDash(isBastion ? [16, 8] : [12, 10]);
       ctx.beginPath();
       ctx.arc(0, 0, domeR * domePulse, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      if (state.players.length >= 2) {
+        // Subtle inner hexagonal tech ring vertices along the dome!
+        ctx.strokeStyle = isBastion ? 'rgba(254, 240, 138, 0.22)' : 'rgba(125, 211, 252, 0.16)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let hx = 0; hx < 6; hx++) {
+          const ha = (hx / 6) * Math.PI * 2;
+          const vx = Math.cos(ha) * domeR * 0.96;
+          const vy = Math.sin(ha) * domeR * 0.96;
+          if (hx === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -7112,13 +7742,14 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    // Visual Upgrade: Pulsing Segmented Golden Shockwave Nova Ring (nova_pulse)
-    if (up.nova_pulse > 0) {
+    // ❄️ Visual Upgrade: Pulsing Crystalline Cryo Nova Frost Ring (cryo_nova)
+    if (up.cryo_nova > 0) {
+      const isEvo = up.cryo_nova >= 5;
       ctx.save();
       ctx.rotate(state.time * 1.8);
       const nRad = 27 + Math.sin(state.time * 9) * 1.8;
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
-      ctx.lineWidth = 2.8 + Math.min(2, up.nova_pulse * 0.4);
+      ctx.strokeStyle = isEvo ? 'rgba(224, 242, 254, 0.92)' : 'rgba(125, 211, 252, 0.78)';
+      ctx.lineWidth = 2.8 + Math.min(2.2, up.cryo_nova * 0.4);
       ctx.setLineDash([10, 6]);
       ctx.beginPath();
       ctx.arc(0, 0, nRad, 0, Math.PI * 2);
@@ -7127,17 +7758,19 @@
       ctx.restore();
     }
 
-    // Visual Upgrade: Balanced Super Star-Saws at Tight 40% Orbit Radius (116px) — Halved count (3..7)!
+    // 🌟 Visual Upgrade: Orbital Blades at Tight 116px Orbit Radius (Golden Tempest Chakrams at Lv 5 / Resonance!)
     if (up.orbital_blades > 0) {
       const orbLv = up.orbital_blades;
+      const isEvo = orbLv >= 5;
+      const isRes = Boolean(p.bladeResonance || ((p.buffMask || 0) & 16));
       const orbRadius = STAR_SAW_RADIUS;
       const orbCount = orbLv + 2;
-      const bladeR = 17 + orbLv * 1.3;
+      const bladeR = 17 + orbLv * 1.4;
 
       // Glowing plasma orbit track
       ctx.save();
-      ctx.strokeStyle = orbLv >= 3 ? 'rgba(253, 224, 71, 0.34)' : 'rgba(253, 224, 71, 0.22)';
-      ctx.lineWidth = orbLv >= 3 ? 2.6 : 2;
+      ctx.strokeStyle = (isEvo || isRes) ? 'rgba(253, 224, 71, 0.52)' : orbLv >= 3 ? 'rgba(253, 224, 71, 0.34)' : 'rgba(253, 224, 71, 0.22)';
+      ctx.lineWidth = (isEvo || isRes) ? 3.0 : orbLv >= 3 ? 2.6 : 2;
       ctx.setLineDash([7, 9]);
       ctx.beginPath();
       ctx.arc(0, 0, orbRadius, 0, Math.PI * 2);
@@ -7146,12 +7779,12 @@
 
       for (let k = 0; k < orbCount; k++) {
         const oa = p.orbitAngle + (k / orbCount) * Math.PI * 2;
-        // Glowing golden-plasma swoosh trail arc behind each spinning star!
-        ctx.strokeStyle = orbLv >= 3 ? 'rgba(251, 191, 36, 0.52)' : 'rgba(253, 224, 71, 0.36)';
-        ctx.lineWidth = orbLv >= 3 ? 6.2 : 4.5;
+        // Glowing golden-plasma swoosh trail arc behind each spinning blade!
+        ctx.strokeStyle = (isEvo || isRes) ? 'rgba(254, 240, 138, 0.72)' : orbLv >= 3 ? 'rgba(251, 191, 36, 0.52)' : 'rgba(253, 224, 71, 0.36)';
+        ctx.lineWidth = (isEvo || isRes) ? 7.2 : orbLv >= 3 ? 6.2 : 4.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(0, 0, orbRadius, oa - 0.32, oa - 0.04);
+        ctx.arc(0, 0, orbRadius, oa - 0.36, oa - 0.04);
         ctx.stroke();
 
         const ox = Math.cos(oa) * orbRadius;
@@ -7159,18 +7792,18 @@
         ctx.save();
         ctx.translate(ox, oy);
 
-        // Radiant plasma halo around each star-saw
-        const sawGlow = ctx.createRadialGradient(0, 0, 3, 0, 0, bladeR * 1.45);
-        sawGlow.addColorStop(0, orbLv >= 3 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(253, 224, 71, 0.35)');
+        // Radiant plasma halo around each orbital blade
+        const sawGlow = ctx.createRadialGradient(0, 0, 3, 0, 0, bladeR * 1.5);
+        sawGlow.addColorStop(0, isEvo ? 'rgba(254, 240, 138, 0.72)' : orbLv >= 3 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(253, 224, 71, 0.35)');
         sawGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
         ctx.fillStyle = sawGlow;
         ctx.beginPath();
-        ctx.arc(0, 0, bladeR * 1.45, 0, Math.PI * 2);
+        ctx.arc(0, 0, bladeR * 1.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Spinning 12-point supercharged razor star-saw!
-        ctx.rotate(state.time * (11 + orbLv * 1.5));
-        ctx.fillStyle = orbLv >= 4 ? '#fef08a' : '#fde047';
+        // Spinning 12-point razor plasma blade!
+        ctx.rotate(state.time * (11 + orbLv * 1.6) * (isRes ? 1.45 : 1));
+        ctx.fillStyle = isEvo ? '#fef9c3' : orbLv >= 4 ? '#fef08a' : '#fde047';
         ctx.strokeStyle = '#090d16';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
@@ -7340,23 +7973,23 @@
       });
     }
 
-    // Visual Upgrade: Glowing Faceted Frost Shatter Wing Fins (cryo_rounds)
-    if (up.cryo_rounds > 0) {
-      const cLv = up.cryo_rounds;
+    // ❄️ Visual Upgrade: Glowing Faceted Cryo Nova Wing Fins (cryo_nova — Diamond Blizzard Wings at Lv 5!)
+    if (up.cryo_nova > 0) {
+      const cLv = up.cryo_nova;
+      const isEvo = cLv >= 5;
       [-1, 1].forEach((side) => {
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = isEvo ? '#bae6fd' : '#38bdf8';
         ctx.strokeStyle = '#090d16';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(side * 18, -3);
-        ctx.lineTo(side * (31 + cLv * 1.5), -11);
+        ctx.lineTo(side * (31 + cLv * 1.6), -11);
         ctx.lineTo(side * (28 + cLv), 4);
         ctx.lineTo(side * 19, 6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Bright crystal ice highlight facet
-        ctx.fillStyle = '#e0f2fe';
+        ctx.fillStyle = isEvo ? '#ffffff' : '#e0f2fe';
         ctx.beginPath();
         ctx.moveTo(side * 20, -1);
         ctx.lineTo(side * (28 + cLv), -7);
@@ -7366,8 +7999,9 @@
       });
     }
 
-    // Visual Upgrade: Striped Explosive Rocket Pods (homing_missiles)
+    // 🚀 Visual Upgrade: Striped Explosive Cluster Rocket Pods (homing_missiles — Golden MIRV Warheads at Lv 5!)
     if (up.homing_missiles > 0) {
+      const isEvo = up.homing_missiles >= 5;
       [-23, 23].forEach((rx) => {
         ctx.fillStyle = '#f8fafc';
         ctx.strokeStyle = '#090d16';
@@ -7376,10 +8010,9 @@
         ctx.roundRect(rx - 4.5, -9, 9, 17, 4);
         ctx.fill();
         ctx.stroke();
-        // Red stripes
-        ctx.fillStyle = '#ef4444';
+        ctx.fillStyle = isEvo ? '#f59e0b' : '#ef4444';
         ctx.fillRect(rx - 3.5, 0, 7, 3);
-        // Pointed red nosecone
+        ctx.fillStyle = isEvo ? '#fde047' : '#ef4444';
         ctx.beginPath();
         ctx.moveTo(rx - 4.5, -8);
         ctx.lineTo(rx, -15);
@@ -7406,19 +8039,15 @@
     ctx.ellipse(-4, 0, 14, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Visual Upgrade: Blazing Turbo Ray Core Reactor Glow (overclock)
-    if (up.overclock > 0) {
+    // Apex Power Reactor Rim Glow (when player has stacked Apex Power!)
+    if ((up.apex_power || 0) > 0) {
       const ocPulse = 0.72 + Math.sin(state.time * 14) * 0.25;
       ctx.save();
       ctx.strokeStyle = `rgba(251, 146, 60, ${ocPulse.toFixed(2)})`;
-      ctx.lineWidth = 2.6 + Math.min(2.4, up.overclock * 0.4);
+      ctx.lineWidth = 2.6 + Math.min(2.4, up.apex_power * 0.4);
       ctx.beginPath();
       ctx.ellipse(0, 3, 24.5, 11.8, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.ellipse(0, 7.5, 6 + up.overclock * 0.6, 2.6, 0, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     }
 
@@ -7435,18 +8064,18 @@
       ctx.stroke();
     });
 
-    // Visual Upgrade: Chunky Riveted Steel Armor Plates (hull_plating)
-    if (up.hull_plating > 0) {
+    // 🛡️ Visual Upgrade: Chunky Riveted Aegis Armor Plates (aegis_dome — Golden Rim at Lv 5 Bastion!)
+    if (up.aegis_dome > 0) {
+      const isBastion = up.aegis_dome >= 5;
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 6.2;
       ctx.beginPath();
       ctx.arc(0, 3, 21.5, 0.14, Math.PI - 0.14);
       ctx.stroke();
-      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeStyle = isBastion ? '#fde047' : '#cbd5e1';
       ctx.lineWidth = 3.6;
       ctx.stroke();
-      // Metallic steel rivets along armor bumper!
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = isBastion ? '#b45309' : '#475569';
       [0.45, 0.95, 1.57, 2.19, 2.69].forEach((ra) => {
         ctx.beginPath();
         ctx.arc(Math.cos(ra) * 21.5, 3 + Math.sin(ra) * 21.5 * 0.48, 1.6, 0, Math.PI * 2);
@@ -7454,11 +8083,11 @@
       });
     }
 
-    // Visual Upgrade: Plasma-Tipped Ray Blaster Pods along saucer front (pulse_cannon >= 2)
-    if ((up.pulse_cannon || 1) >= 2) {
-      const pods = Math.min(5, up.pulse_cannon);
-      for (let i = 0; i < pods; i++) {
-        const px = (i / (pods - 1) - 0.5) * 30;
+    // Auto-Scaling Built-In UFO Blaster Pods (grows visibly Mk II -> Mk V as Team Levels Up!)
+    const blasterPods = getPrimaryBlasterTier(state.level);
+    if (blasterPods >= 2) {
+      for (let i = 0; i < blasterPods; i++) {
+        const px = (i / (blasterPods - 1) - 0.5) * 30;
         ctx.fillStyle = '#e2e8f0';
         ctx.strokeStyle = '#090d16';
         ctx.lineWidth = 1.8;
@@ -7499,7 +8128,6 @@
     ctx.stroke();
 
     if (hurtAmt > 0.1) {
-      // Cartoon OUCH! '> <' squint eyes when hit!
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 1.9;
       ctx.lineCap = 'round';
@@ -7508,7 +8136,6 @@
       ctx.moveTo(5.5, -7.2 + pilotBob); ctx.lineTo(2.2, -5.4 + pilotBob); ctx.lineTo(5.5, -3.6 + pilotBob);
       ctx.stroke();
     } else if (isBlinking) {
-      // Cute curved happy blink eyes
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -7527,7 +8154,6 @@
       ctx.ellipse(3.6, -5.5 + pilotBob, 3.1, eyeH, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Glossy pie-cut cartoon pupils
       ctx.fillStyle = '#090d16';
       ctx.beginPath();
       ctx.arc(-3.6 + lookX * 0.55, -5.5 + pilotBob + lookY * 0.55, 1.7, 0, Math.PI * 2);
@@ -7540,7 +8166,6 @@
       ctx.fill();
     }
 
-    // Little happy cartoon smile (turns into OUCH wavy frown when hit, or excited 'O' during Dash!)
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 1.5;
     if (hurtAmt > 0.1) {
@@ -7566,20 +8191,21 @@
     ctx.arc(-1, -1, 10, Math.PI * 1.15, Math.PI * 1.48);
     ctx.stroke();
 
-    // Visual Upgrade: Crystalline Dome Railgun Dish & Spire (plasma_rail)
+    // 💠 Visual Upgrade: Boss Railgun Dome Dish & Spire (Twin Golden Spires at Lv 5 Orbital Annihilator!)
     if (up.plasma_rail > 0) {
+      const isEvo = up.plasma_rail >= 5;
       const rPulse = 1 + Math.sin(state.time * 10) * 0.14;
-      ctx.fillStyle = '#e0f2fe';
+      ctx.fillStyle = isEvo ? '#fef08a' : '#e0f2fe';
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(-7, -14);
-      ctx.lineTo(0, -24);
+      ctx.lineTo(0, isEvo ? -27 : -24);
       ctx.lineTo(7, -14);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = isEvo ? '#fde047' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(0, -19, 4.4 * rPulse, 0, Math.PI * 2);
       ctx.fill();
@@ -7590,8 +8216,9 @@
       ctx.fill();
     }
 
-    // Visual Upgrade: Live Crackling Twin Tesla Storm Coils (chain_lightning)
+    // ⚡ Visual Upgrade: Live Crackling Twin Arc Tesla Coils (Golden Storm Crown at Lv 5!)
     if (up.chain_lightning > 0) {
+      const isEvo = up.chain_lightning >= 5;
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 4.2;
       [-10, 10].forEach((ax) => {
@@ -7600,47 +8227,36 @@
         ctx.lineTo(ax * 1.45, -22);
         ctx.stroke();
       });
-      ctx.strokeStyle = '#fde047';
+      ctx.strokeStyle = isEvo ? '#fef08a' : '#fde047';
       ctx.lineWidth = 2.2;
       [-10, 10].forEach((ax) => {
         ctx.beginPath();
         ctx.moveTo(ax, -9);
         ctx.lineTo(ax * 1.45, -22);
         ctx.stroke();
-        ctx.fillStyle = '#fef08a';
+        ctx.fillStyle = isEvo ? '#ffffff' : '#fef08a';
         ctx.strokeStyle = '#090d16';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(ax * 1.45, -23, 3.6, 0, Math.PI * 2);
+        ctx.arc(ax * 1.45, -23, isEvo ? 4.2 : 3.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       });
-      // Live crackling mini-arc jumping between the two Tesla tips!
       if (Math.sin(state.time * 22 + p.slot) > -0.2) {
-        drawJaggedLine(-14.5, -23, 14.5, -23, '#7dd3fc', 2.2);
+        drawJaggedLine(-14.5, -23, 14.5, -23, isEvo ? '#fde047' : '#7dd3fc', isEvo ? 3.0 : 2.2);
       }
     }
 
-    // Visual Upgrade: Overcharge Horseshoe Magnet + Pulsing Magnetic Wave Arcs (magnet_core)
-    if (up.magnet_core > 0) {
-      ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 5.4;
+    // 💨 Visual Upgrade: Warp Thrusters Vacuum Field Wave Arcs (Violet Singularity Rings at Lv 5!)
+    if (up.thrusters > 0) {
+      const isEvo = up.thrusters >= 5;
+      const mw = (state.time * 1.7) % 1;
+      ctx.strokeStyle = isEvo
+        ? `rgba(192, 132, 252, ${(0.82 * (1 - mw)).toFixed(2)})`
+        : `rgba(125, 211, 252, ${(0.68 * (1 - mw)).toFixed(2)})`;
+      ctx.lineWidth = isEvo ? 2.2 : 1.7;
       ctx.beginPath();
-      ctx.arc(0, 12, 6.5, 0, Math.PI);
-      ctx.stroke();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3.2;
-      ctx.stroke();
-      // Silver pole tips
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(-8, 10, 3.2, 3.5);
-      ctx.fillRect(4.8, 10, 3.2, 3.5);
-      // Pulsing magnetic field wave arcs
-      const mw = (state.time * 1.6) % 1;
-      ctx.strokeStyle = `rgba(253, 164, 175, ${(0.75 * (1 - mw)).toFixed(2)})`;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 14, 9 + mw * 14, 0.2, Math.PI - 0.2);
+      ctx.arc(0, 14, 9 + mw * 15, 0.2, Math.PI - 0.2);
       ctx.stroke();
     }
 
@@ -7649,11 +8265,10 @@
     // Clear Cartoon Energy Shield Bubble & Phase-Immunity Dash Shell!
     const isDashing = (p.dashTimer || 0) > 0;
     const shieldAmt = isDashing ? 1 : clamp((p.shieldFlash || 0) / 0.34, 0, 1);
-    if (shieldAmt > 0.02 || up.hull_plating > 0) {
+    if (shieldAmt > 0.02 || up.aegis_dome > 0) {
       ctx.save();
       ctx.translate(p.x, p.y);
       if (isDashing) {
-        // High-speed cyan phase-dash streak lines trailing behind the UFO!
         const ea = p.thrustAngle !== undefined ? p.thrustAngle : Math.PI / 2;
         ctx.save();
         ctx.rotate(ea);
@@ -7668,24 +8283,24 @@
         });
         ctx.restore();
       }
+      const isBastion = (up.aegis_dome || 0) >= 5;
       const rad = 29 + shieldAmt * 7 + Math.sin(state.time * 7) * 1.2;
       ctx.fillStyle = isDashing
         ? 'rgba(56, 189, 248, 0.34)'
         : shieldAmt > 0.02
           ? `rgba(125, 211, 252, ${(0.16 + shieldAmt * 0.28).toFixed(3)})`
-          : 'rgba(56, 189, 248, 0.09)';
+          : (isBastion ? 'rgba(253, 224, 71, 0.11)' : 'rgba(56, 189, 248, 0.09)');
       ctx.strokeStyle = isDashing
         ? '#e0f2fe'
         : shieldAmt > 0.02
           ? `rgba(224, 242, 254, ${(0.5 + shieldAmt * 0.5).toFixed(3)})`
-          : 'rgba(125, 211, 252, 0.35)';
-      ctx.lineWidth = isDashing ? 4.2 : shieldAmt > 0.02 ? 3.5 : 1.8;
+          : (isBastion ? 'rgba(253, 224, 71, 0.55)' : 'rgba(125, 211, 252, 0.38)');
+      ctx.lineWidth = isDashing ? 4.2 : shieldAmt > 0.02 ? 3.5 : (isBastion ? 2.4 : 1.8);
       ctx.beginPath();
       ctx.arc(0, 0, rad, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       if (shieldAmt > 0.1) {
-        // Cartoon glossy bubble sheen + sparkle
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.lineWidth = 2.6;
         ctx.lineCap = 'round';
@@ -7698,34 +8313,34 @@
       ctx.restore();
     }
 
-    // Active Co-op Team Buff Halos & Mini Icon Strip (synced via p.buffMask to Host, TV & Guests!)
+    // Active Co-op Team Buff Halos & Mini Icon Strip (synced via 6-bit p.buffMask to Host, TV & Guests!)
     const bm = p.buffMask || 0;
     if (bm > 0) {
       ctx.save();
       ctx.translate(p.x, p.y);
       const icons = [];
       if (bm & 1) {
-        // Mega-Bzzzt Overcharge (+25% DMG)
+        // Boss Railgun Overcharge (+25% DMG)
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.arc(0, 0, 35 + Math.sin(state.time * 14) * 1.6, 0, Math.PI * 2);
         ctx.stroke();
-        icons.push('⚡');
+        icons.push('💠');
       }
       if (bm & 2) {
-        // Spicy Jalapeño Hype (+15% Crit & +10% DMG)
-        ctx.strokeStyle = '#fb923c';
+        // Repair Link Conduit Surge (+20% Haste from team combo!)
+        ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 2.8;
         ctx.setLineDash([7, 5]);
         ctx.beginPath();
         ctx.arc(0, 0, 39, state.time * 4.5, state.time * 4.5 + Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        icons.push('🔥');
+        icons.push('🔗');
       }
       if (bm & 4) {
-        // Zoomies Speed Boost (Fart-Rocket Ring / Zapperoni Jump-Start)
+        // Warp Boost / Jump-Start Speed Surge
         ctx.strokeStyle = '#7dd3fc';
         ctx.lineWidth = 2.6;
         ctx.setLineDash([5, 6]);
@@ -7736,8 +8351,8 @@
         icons.push('💨');
       }
       if (bm & 8) {
-        // Chonky Tin-Can Guarded (-DMG Taken)
-        ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+        // Aegis Dome Protected & Charged (-DMG Taken & +15% DMG)
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(0, 0, 32, 0, Math.PI * 2);
@@ -7745,15 +8360,26 @@
         icons.push('🛡️');
       }
       if (bm & 16) {
-        // Pew-Pew Party Jam (+Fire Rate)
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([3, 5]);
+        // Orbital Blade Resonance (+45% Spin Speed)
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 5]);
         ctx.beginPath();
-        ctx.arc(0, 0, 36.5, state.time * 2.5, state.time * 2.5 + Math.PI * 2);
+        ctx.arc(0, 0, 36.5, state.time * 3.2, state.time * 3.2 + Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        icons.push('🎵');
+        icons.push('🌟');
+      }
+      if (bm & 32) {
+        // Warp Thrusters Squad Overdrive (+15% Fire Rate)
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.75)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 44.5, state.time * 3.8, state.time * 3.8 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        icons.push('⚡');
       }
       if (icons.length > 0) {
         const badgeText = icons.join('');
@@ -8459,6 +9085,40 @@
       ctx.restore();
     }
 
+    // 🎯 Animated Target Lock Reticle (Boss Railgun Mark: +25% team DMG & primes Cluster Rockets Detonate!)
+    if ((e.markTimer || 0) > 0 && !e.dying) {
+      ctx.save();
+      ctx.rotate(state.time * 2.8);
+      const mr = e.radius + 7;
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, mr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      for (let t = 0; t < 4; t++) {
+        const ta = (t / 4) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * (mr - 5), Math.sin(ta) * (mr - 5));
+        ctx.lineTo(Math.cos(ta) * (mr + 5), Math.sin(ta) * (mr + 5));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // ⚡ Animated Electrified Static Sparks (Arc Tesla Primer: primes Cluster Rockets Overload & Cryo Flash Freeze!)
+    if ((e.shockTimer || 0) > 0 && !e.dying) {
+      ctx.save();
+      const sr = e.radius + 5;
+      const a0 = state.time * 12 + e.x * 0.05;
+      drawJaggedLine(Math.cos(a0) * sr, Math.sin(a0) * sr, Math.cos(a0 + 2.3) * sr, Math.sin(a0 + 2.3) * sr, '#fde047', 2.2);
+      if (Math.sin(state.time * 26 + e.y) > -0.3) {
+        drawJaggedLine(Math.cos(a0 + 1.2) * sr, Math.sin(a0 + 1.2) * sr, Math.cos(a0 + 4.0) * sr, Math.sin(a0 + 4.0) * sr, '#7dd3fc', 1.8);
+      }
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -8535,15 +9195,18 @@
       })
       .join('');
 
-    // Personal Weapons Tray (shows YOUR UFO's personal upgrades + Apex stacks!)
+    // Personal Weapons Tray (shows built-in Blasters Mk tier + YOUR 8 Core Skills & ★MAX Evolutions + Apex stacks!)
     const me = state.players.find((p) => p.id === room.myId) || state.players[0];
     const myUp = (me && me.upgrades) || defaultUpgrades();
-    const chips = [];
+    const romans = ['', 'I', 'II', 'III', 'IV', 'V'];
+    const bTier = getPrimaryBlasterTier(state.level);
+    const chips = [`<span class="weapon-chip">🔫 Blasters <span class="lvl">Mk${romans[bTier]}</span></span>`];
     for (const u of ALL_UPGRADES) {
       const lv = myUp[u.id] || 0;
       if (lv > 0) {
-        const shortName = state.players.length === 1 && u.id === 'tether_beam' ? 'Peanut' : u.name.split(' ')[0];
-        chips.push(`<span class="weapon-chip">${u.icon} ${shortName} <span class="lvl">Lv${lv}</span></span>`);
+        const isMax = u.maxLevel === 5 && lv >= 5;
+        const shortName = state.players.length === 1 && u.id === 'tether_beam' ? 'Wingman' : u.name;
+        chips.push(`<span class="weapon-chip${isMax ? ' maxed' : ''}">${u.icon} ${shortName} <span class="lvl">${isMax ? '★MAX' : `Lv${lv}`}</span></span>`);
       }
     }
     weaponsTray.innerHTML = chips.join('');
