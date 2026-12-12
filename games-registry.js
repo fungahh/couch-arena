@@ -156,7 +156,7 @@ window.GAME_HUB_REGISTRY = [
     title: 'Suncoast Kart',
     tagline: '3D Coastal Drift Grand Prix',
     description:
-      'Drift across Suncoast Grand Circuit in vibrant 3D! Charge 3-tier spark mini-turbos, launch off jump ramps, blast through the Palm Dune shortcut, and fling shells in online rooms.',
+      'Drift across Suncoast Grand Circuit in vibrant 3D! Charge 3-tier spark mini-turbos, smash hidden crates to risk the muddy bog shortcut, launch off jump ramps, and fling shells in online rooms.',
     path: 'games/suncoast-kart/index.html',
     launchParams: 'host=1',
     players: '1–5P Room · + AI Rivals',
