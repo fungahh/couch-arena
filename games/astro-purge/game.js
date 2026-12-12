@@ -484,7 +484,7 @@
       icon: '☄️',
       maxLevel: 99,
       describe: (nextLv) => `Stack ${nextLv}: +12% ALL weapon DMG & +3% Crit Chance.`,
-      comboText: () => `🤝 Grants +4% Team Aura DMG to every player in the squad!`,
+      comboText: () => `🤝 Grants +2% Team Aura DMG to every ally (up to +45% squad aura)!`,
       evoText: '',
     },
     {
@@ -506,7 +506,7 @@
       icon: '⏱️',
       maxLevel: 99,
       describe: (nextLv) => `Stack ${nextLv}: +8% Attack Speed & Dash cooldown recovery.`,
-      comboText: () => `🤝 Grants +4% Team Haste to every player in the squad!`,
+      comboText: () => `🤝 Grants +2% Team Haste to every ally (up to +35% squad haste)!`,
       evoText: '',
     },
   ];
@@ -2460,10 +2460,11 @@
   function rollPlayerDamage(p, base) {
     const ap = p ? (p.upgrades.apex_power || 0) : 0;
     const teamAp = state.players.reduce((acc, pl) => acc + (!pl.downed && pl !== p ? (pl.upgrades.apex_power || 0) : 0), 0);
+    const teamApBonus = Math.min(0.45, teamAp * 0.02);
     const linkBoost = p ? (p.linkDmgBoost || 0) : 0;
     const railBoost = p && p.railSuperchargeTimer > 0 ? 0.25 : 0;
     const aegisDmg = p && p.aegisCharge > 0 ? 0.15 : 0;
-    const mult = (1 + ap * 0.12 + teamAp * 0.04 + railBoost + aegisDmg) * (1 + linkBoost);
+    const mult = (1 + ap * 0.12 + teamApBonus + railBoost + aegisDmg) * (1 + linkBoost);
     const critChance = Math.min(0.75, 0.10 + ap * 0.03);
     const isCrit = Math.random() < critChance;
     const dmg = Math.round(base * mult * (isCrit ? 1.85 : 1));
@@ -2523,8 +2524,8 @@
   let waveBannerTimer = null;
 
   function waveQuotaFor(wv) {
-    // Clean, punchy wave quotas across the 100-wave campaign (tougher elites, zero clutter!)
-    return Math.round(10 + Math.min(26, (wv - 1) * 0.32));
+    // Smooth, steadily escalating wave quotas across all 100 waves (10 -> 25 -> 47, never flatlining!)
+    return Math.round(10 + (wv - 1) * 0.30 + (wv > 50 ? (wv - 50) * 0.14 : 0));
   }
 
   function waveSubtitleFor(wv) {
@@ -2533,10 +2534,11 @@
     if (wv % 10 === 1) return `${pl.icon} WARPING TO PLANET ${pl.sector}: ${pl.name} — ${pl.subtitle}!`;
     if (wv % 10 === 9) return `⚠ Final wave before ${pl.boss.name} at Wave ${wv + 1}!`;
     if (wv === 11) return '👑 Armored Elite Viruses sighted — tougher foes, Golden XP Gems!';
-    if (wv === 21) return '🎯 Rail-Snipers incoming — dodge their red laser lock-on!';
-    if (wv === 31) return '🟣 Unblockable Plague Orbs — purple shots pierce shields & saws!';
-    if (wv === 41) return `⚡ Rift Chargers & ${pl.hazardName} eruptions active — stay sharp!`;
-    if (wv === 51) return '🔥 High-Threat Sector — enemies hit harder & charge faster!';
+    if (wv === 21) return '🎯 Rail-Snipers incoming — dodge their laser lock-on!';
+    if (wv === 31) return `🟣 Unblockable Plague Orbs & ${pl.hazardName} eruptions active — stay sharp!`;
+    if (wv === 41) return '⚡ Rift Chargers unleashed — dodge their high-speed lunges!';
+    if (wv === 55) return '🔥 High-Threat Sector — Elite Shooters now fire 3-shot volleys!';
+    if (wv === 75) return '☠️ Apex Swarm — denser Elites, faster Snipers & triple Planetary Eruptions!';
     if (wv === 91) return '👑 FINAL SECTOR: OMEGA-ZERO — Cleanse the Viral Homeworld!';
     return `${pl.icon} ${pl.name} · Purge ${waveQuotaFor(wv)} viruses to advance!`;
   }
@@ -2699,12 +2701,12 @@
   function scaleThreatDamage(baseDmg, player, isHeavy = false) {
     const wv = state.wave;
     const maxHp = (player && player.maxHp) || 100;
-    // Keep early waves fair, but ensure Waves 35–100 remain genuinely deadly even with maxed armor!
-    const waveMult = 1 + (wv - 1) * 0.028 + (wv > 35 ? (wv - 35) * 0.032 : 0);
+    // Fair early sectors, escalating relentlessly into dangerous late-game sectors (Waves 40-100)!
+    const waveMult = 1 + (wv - 1) * 0.030 + (wv > 35 ? (wv - 35) * 0.028 : 0);
     const flatScaled = baseDmg * waveMult;
     const pctFloor = maxHp * (isHeavy
-      ? clamp(0.24 + (wv / 100) * 0.24, 0.24, 0.50)
-      : clamp(0.14 + (wv / 100) * 0.20, 0.14, 0.36));
+      ? clamp(0.22 + (wv / 100) * 0.36, 0.22, 0.58)
+      : clamp(0.14 + (wv / 100) * 0.26, 0.14, 0.40));
     return Math.max(Math.round(baseDmg), Math.round(Math.max(flatScaled, pctFloor)));
   }
 
@@ -2712,11 +2714,11 @@
     const pos = customPos || edgeSpawnPos();
     const wv = state.wave;
     const pl = getPlanetForWave(wv);
-    const coopHp = 1 + Math.max(0, state.players.length - 1) * 0.52;
-    // Steep late-wave HP scaling so Wave 40–100 enemies survive long enough to pressure players without swarming!
-    const lateBoost = wv > 30 ? Math.pow(wv - 30, 1.78) * 0.34 : 0;
-    const hpScale = (1 + (wv - 1) * 0.34 + Math.pow(wv - 1, 1.45) * 0.11 + lateBoost) * coopHp;
-    const speedScale = 1 + Math.min(1.45, (wv - 1) * 0.022);
+    const coopHp = 1 + Math.max(0, state.players.length - 1) * 0.68;
+    // Smooth, monotonic 100-wave HP curve: no Wave 31 cliff, no 300k trash sponges, scales cleanly with Lv5 Evos & Apex!
+    const apexEraBoost = wv > 60 ? Math.pow(wv - 60, 1.75) * 0.16 : 0;
+    const hpScale = (1 + (wv - 1) * 0.22 + Math.pow(wv - 1, 1.62) * 0.052 + apexEraBoost) * coopHp;
+    const speedScale = 1 + Math.min(1.55, (wv - 1) * 0.017);
     const angleToCenter = Math.atan2(H * 0.5 - pos.y, W * 0.5 - pos.x) + rand(-0.45, 0.45);
 
     if (type === 'asteroid_lg' || type === 'asteroid_md' || type === 'asteroid_sm') {
@@ -2757,12 +2759,12 @@
     const d = defs[type];
     if (!d) return;
 
-    // Wave 11+: Promote some enemies into Crowned Elites (fewer enemies needed for intense late difficulty!)
+    // Wave 11+: Promote enemies into Crowned Elites (10% at W11 -> 50% at W100!)
     const canElite = !customPos && type !== 'microbe' && wv >= 11;
-    const eliteChance = clamp((wv - 8) * 0.006, 0.08, 0.42);
+    const eliteChance = clamp(0.10 + (wv - 11) * 0.0045, 0.10, 0.50);
     const isElite = Boolean(forceElite || (canElite && Math.random() < eliteChance));
-    const eliteHpMult = isElite ? 2.6 : 1;
-    const eliteSpMult = isElite ? 1.18 : 1;
+    const eliteHpMult = isElite ? 2.4 : 1;
+    const eliteSpMult = isElite ? 1.20 : 1;
 
     state.enemies.push({
       type, x: pos.x, y: pos.y, vx: 0, vy: 0,
@@ -2873,22 +2875,24 @@
     bossBarWrap.classList.remove('hidden');
   }
 
-  function spawnBossAdds(boss, count, promoteOneElite = false) {
+  function spawnBossAdds(boss, count, eliteCount = 0) {
     const tier = boss ? (boss.tier || 1) : Math.max(1, Math.ceil(state.wave / 10));
     const liveAdds = state.enemies.filter((e) => !e.isBoss && !e.dying).length;
-    const toSpawn = Math.max(0, Math.min(count, 10 - liveAdds));
-    const pool = tier >= 5
-      ? ['corona', 'shooter', 'sniper', 'charger', 'mitosis']
+    const cap = tier >= 7 ? 12 : 10;
+    const toSpawn = Math.max(0, Math.min(count, cap - liveAdds));
+    const pool = tier >= 6
+      ? ['corona', 'shooter', 'sniper', 'charger', 'capsid']
       : tier >= 3
         ? ['corona', 'shooter', 'mitosis', 'sniper']
         : ['corona', 'shooter', 'mitosis'];
+    const numElites = typeof eliteCount === 'boolean' ? (eliteCount ? 1 : 0) : Math.max(0, eliteCount);
     for (let i = 0; i < toSpawn; i++) {
       const ang = (i / Math.max(1, toSpawn)) * Math.PI * 2 + rand(-0.35, 0.35);
       const distR = rand(150, 230);
       const ax = clamp((boss ? boss.x : W * 0.5) + Math.cos(ang) * distR, 44, W - 44);
       const ay = clamp(Math.max(95, (boss ? boss.y : 145) + Math.sin(ang) * distR * 0.65), 60, H - 60);
       const kind = pool[i % pool.length];
-      const elite = Boolean(promoteOneElite && i === 0 && tier >= 3);
+      const elite = Boolean(i < numElites && tier >= 3);
       spawnEnemy(kind, { x: ax, y: ay }, elite);
       state.novas.push({ x: ax, y: ay, r: 6, maxR: 38, color: elite ? '#fde047' : '#fb7185', life: 0.28, maxLife: 0.28 });
       spawnParticles(ax, ay, elite ? '#fde047' : '#fb7185', 6, 130, 3.2, 'star');
@@ -2900,9 +2904,12 @@
     const pl = PLANETS[tier - 1] || PLANETS[0];
     const prof = pl.boss;
     const name = prof.name;
-    // Balanced raid Boss HP (15.5k -> ~631k solo, x 1.68..3.72 in 2P–5P co-op): epic 3-phase fights without feeling spongy!
-    const coopScale = 1 + Math.max(0, state.players.length - 1) * 0.68;
-    const baseBossHp = 15500 + (tier - 1) * 21000 + Math.pow(tier - 1, 2.0) * 4400 + (tier === 10 ? 70000 : 0);
+    // Calibrated Raid Boss HP (10.5k Solo on Boss 1 -> 1.16M Solo on Final Emperor Boss 10)
+    // Tier-aware Co-op Multiplier matches cross-player combos & late-game Apex team synergies!
+    const nPlayers = state.players.length;
+    const coopPerPlayer = 1.05 + Math.min(0.95, (tier - 1) * 0.11);
+    const coopScale = 1 + Math.max(0, nPlayers - 1) * coopPerPlayer + Math.max(0, nPlayers - 2) * (0.28 + (tier - 1) * 0.06);
+    const baseBossHp = 10500 + (tier - 1) * 14500 + Math.pow(tier - 1, 2.75) * 1750 + (tier === 10 ? 280000 : 0);
     const maxHp = Math.round(baseBossHp * coopScale);
 
     state.hazards = [];
@@ -2925,28 +2932,29 @@
       x: W * 0.5, y: -100, vx: 0, vy: 0,
       radius: tier === 10 ? 74 : 66,
       hp: maxHp, maxHp,
-      speed: 82 + tier * 9,
+      speed: 78 + tier * 11,
       rot: 0, rotSpeed: 0.48,
-      attackTimer: 1.5,
-      minionTimer: 6.2,
-      chargeTimer: 6.0,
+      attackTimer: Math.max(1.0, 1.75 - tier * 0.07),
+      minionTimer: Math.max(4.6, 7.4 - tier * 0.28),
+      chargeTimer: Math.max(3.6, 6.4 - tier * 0.28),
       chargeTelegraph: null,
       charging: 0, chargeVx: 0, chargeVy: 0, chargeDropTick: 0,
       spiralAngle: 0,
-      abilityTimer: 3.0,
+      abilityTimer: Math.max(2.0, 3.4 - tier * 0.14),
       abilityStep: 0,
       beamLockTimer: 0,
       meteorQueue: [],
-      xp: 0, score: 2500 * tier, damage: 34 + tier * 4,
+      xp: 0, score: 2500 * tier, damage: 32 + tier * 5,
       color: prof.color,
       hitFlash: 0, chillTimer: 0, chillLv: 0, chillOwner: null,
     };
 
     state.enemies.push(boss);
     updateBossBar(boss);
-    // Spawn a fresh escort pack of adds whenever a new Boss Wave arrives!
-    const addCount = 3 + Math.min(2, Math.floor(tier / 4));
-    spawnBossAdds(boss, addCount, tier >= 4);
+    // Escalating escort pack of adds whenever a new Boss Wave arrives (3 -> 4 -> 5 -> 6 with Elites on Tier 5+!)
+    const addCount = tier >= 9 ? 6 : tier >= 6 ? 5 : tier >= 3 ? 4 : 3;
+    const eliteAdds = tier >= 9 ? 2 : tier >= 5 ? 1 : 0;
+    spawnBossAdds(boss, addCount, eliteAdds);
   }
 
   function updateBossBar(boss) {
@@ -3731,8 +3739,11 @@
       }
     }
 
-    // Spawn fresh Boss Phase Reinforcement Adds on Phase 2 & Phase 3!
-    spawnBossAdds(e, 3, nextPhase === 3);
+    // Spawn escalating Boss Phase Reinforcement Adds on Phase 2 & Phase 3!
+    const bTier = e.tier || 1;
+    const phaseAdds = bTier >= 6 ? 4 : bTier >= 3 ? 3 : 2;
+    const phaseElites = nextPhase === 3 ? (bTier >= 8 ? 2 : bTier >= 3 ? 1 : 0) : (bTier >= 6 ? 1 : 0);
+    spawnBossAdds(e, phaseAdds, phaseElites);
 
     const planet = PLANETS[clamp((e.tier || 1) - 1, 0, PLANETS.length - 1)] || PLANETS[0];
     const prof = planet.boss;
@@ -4108,8 +4119,8 @@
     }
 
     p.hp = Math.max(0, p.hp - finalAmt);
-    // Slightly tighter invulnerability window in late sectors so sloppy facetanking gets punished!
-    p.invuln = clamp(0.85 - Math.max(0, state.wave - 20) * 0.004, 0.56, 0.85);
+    // Smoothly tighter invulnerability window in late sectors so sloppy facetanking gets punished!
+    p.invuln = clamp(0.85 - Math.max(0, state.wave - 15) * 0.0044, 0.48, 0.85);
     p.hurtRecoil = 0.34;
     state.shake = Math.max(state.shake, 11);
     if (p.id === room.myId) {
@@ -4304,12 +4315,12 @@
       }
     }
 
-    // Clean, Low-Clutter Spawner (Fewer, tougher, smarter threats instead of screen spam!)
+    // Escalating Low-Clutter Spawner (Steadily faster & deadlier across ALL 100 Waves without flatlining at Wave 60!)
     state.spawnTimer -= dt;
     const bossDying = state.enemies.some((e) => e.isBoss && e.dying);
     const maxEnemies = state.bossActive
-      ? 10
-      : Math.min(24, 9 + Math.floor(state.wave * 0.25) + state.players.length * 2);
+      ? (state.wave >= 70 ? 12 : 10)
+      : Math.min(28, 9 + Math.floor(state.wave * 0.17) + state.players.length * 2);
     if (state.spawnTimer <= 0 && state.bossWarningTimer <= 0 && !bossDying && state.bossRewardDelay <= 0 && state.enemies.length < maxEnemies) {
       const type = pickWaveEnemyType();
       if (type === 'microbe') {
@@ -4320,18 +4331,20 @@
       } else {
         spawnEnemy(type);
       }
-      const baseInterval = state.bossActive ? 2.8 : Math.max(0.48, 1.35 - state.wave * 0.015);
+      const baseInterval = state.bossActive
+        ? Math.max(1.85, 3.1 - Math.floor(state.wave / 10) * 0.12)
+        : Math.max(0.34, 1.32 - state.wave * 0.0102);
       state.spawnTimer = baseInterval / (1 + (state.players.length - 1) * 0.22);
     }
 
-    // Wave 41+ Infected Planet Environmental Eruptions (Zero-clutter spatial challenge!)
-    if (!state.bossActive && state.wave >= 41 && state.bossRewardDelay <= 0 && !bossDying) {
+    // Wave 31+ Infected Planet Environmental Eruptions (1 at W31 -> 2 at W55 -> 3 at W75 -> 4 at W90!)
+    if (!state.bossActive && state.wave >= 31 && state.bossRewardDelay <= 0 && !bossDying) {
       state.planetHazardTimer -= dt;
       if (state.planetHazardTimer <= 0) {
         const pl = getPlanetForWave(state.wave);
         const living = state.players.filter((p) => !p.downed);
-        const count = state.wave >= 80 ? 3 : state.wave >= 60 ? 2 : 1;
-        const delay = clamp(1.45 - (state.wave - 40) * 0.008, 0.98, 1.45);
+        const count = state.wave >= 90 ? 4 : state.wave >= 75 ? 3 : state.wave >= 55 ? 2 : 1;
+        const delay = clamp(1.52 - (state.wave - 30) * 0.0085, 0.92, 1.52);
         for (let k = 0; k < count; k++) {
           const targetP = living.length ? living[k % living.length] : null;
           const hx = targetP ? clamp(targetP.x + (targetP.vx || 0) * 0.42 + rand(-34, 34), 80, W - 80) : rand(90, W - 90);
@@ -4340,23 +4353,22 @@
             kind: 'planet',
             x: hx,
             y: hy,
-            r: state.wave >= 75 ? 64 : 56,
+            r: state.wave >= 80 ? 68 : state.wave >= 55 ? 60 : 54,
             timer: delay,
             maxTimer: delay,
-            damage: 28,
+            damage: 26 + Math.floor((state.wave - 30) * 0.35),
             isHeavy: true,
             color: pl.hazardColor || '#f97316',
             icon: pl.hazardIcon || '!',
           });
         }
         SFX.laserCharge();
-        state.planetHazardTimer = clamp(9.2 - (state.wave - 40) * 0.068, 4.8, 9.2);
+        state.planetHazardTimer = clamp(9.4 - (state.wave - 30) * 0.080, 3.8, 9.4);
       }
     }
 
     // Pre-pass: Team Co-op Auras (Aegis Dome, Blade Resonance, Apex Overdrive) + Lv 5 Evolution Zones + Warp Rings!
-    const teamApHaste = state.players.reduce((sum, pl) => sum + (pl.upgrades.apex_haste || 0), 0);
-    const teamHasteMult = Math.pow(0.96, teamApHaste);
+    const totalApHaste = state.players.reduce((sum, pl) => sum + (!pl.downed ? (pl.upgrades.apex_haste || 0) : 0), 0);
     for (const p of state.players) {
       p.guardedMit = 0;
       p.aegisCharge = 0;
@@ -4496,10 +4508,13 @@
         p.hp = Math.min(p.maxHp, p.hp + aegisLv * 1.8 * dt);
       }
 
+      const personalApHaste = p.upgrades.apex_haste || 0;
+      const allyApHaste = Math.max(0, totalApHaste - (!p.downed ? personalApHaste : 0));
+      const apexHasteMult = Math.max(0.36, 1 / ((1 + personalApHaste * 0.08) * (1 + Math.min(0.35, allyApHaste * 0.02))));
       const magHaste = p.magSurgeTimer > 0 ? 0.85 : 1;
       const linkHaste = p.linkSurgeTimer > 0 ? 0.80 : 1;
       const warpGateHaste = 1 / (1 + (p.zoomieHaste || 0));
-      const hasteMult = Math.pow(0.92, p.upgrades.apex_haste || 0) * magHaste * linkHaste * warpGateHaste * teamHasteMult;
+      const hasteMult = apexHasteMult * magHaste * linkHaste * warpGateHaste;
       const zoomieSpeed = p.zoomieTimer > 0 ? (1 + (p.zoomieBonus || 0.25)) : 1;
       const speedBoost = (1 + (p.upgrades.thrusters || 0) * 0.14) * zoomieSpeed;
       const dashCdMax = Math.max(0.85, 3.0 * Math.pow(0.84, p.upgrades.thrusters || 0) * hasteMult);
@@ -5211,7 +5226,7 @@
               });
               SFX.sniperShot();
               e.sniperLock = null;
-              e.fireTimer = Math.max(1.8, 3.1 - state.wave * 0.015);
+              e.fireTimer = Math.max(1.45, 3.0 - state.wave * 0.017);
             }
           } else {
             // Active player avoidance + edge steering so Snipers stay at safe long range!
@@ -5247,7 +5262,7 @@
             e.fireTimer -= dt;
             const inBounds = e.x > 36 && e.x < W - 36 && e.y > 46 && e.y < H - 36;
             if (e.fireTimer <= 0 && inBounds && d < 760) {
-              const lockDur = clamp(1.02 - Math.max(0, state.wave - 20) * 0.0045, 0.66, 1.02);
+              const lockDur = clamp(1.02 - Math.max(0, state.wave - 20) * 0.0052, 0.60, 1.02);
               e.sniperLock = { angle: ang, timer: lockDur, maxTimer: lockDur };
               SFX.sniperLock();
             }
@@ -5260,7 +5275,7 @@
             e.chargeTelegraph.timer -= dt;
             if (e.chargeTelegraph.timer <= 0) {
               const ca = e.chargeTelegraph.angle;
-              const ramSp = 500 + Math.min(160, (state.wave - 40) * 2.6);
+              const ramSp = 510 + Math.min(185, Math.max(0, state.wave - 40) * 3.1);
               e.chargeVx = Math.cos(ca) * ramSp;
               e.chargeVy = Math.sin(ca) * ramSp;
               e.charging = 0.68;
@@ -5277,9 +5292,9 @@
             e.chargeTimer -= dt;
             const inBounds = e.x > 40 && e.x < W - 40 && e.y > 50 && e.y < H - 40;
             if (e.chargeTimer <= 0 && inBounds && d < 460) {
-              const telDur = clamp(0.75 - Math.max(0, state.wave - 40) * 0.004, 0.50, 0.75);
+              const telDur = clamp(0.75 - Math.max(0, state.wave - 40) * 0.0048, 0.46, 0.75);
               e.chargeTelegraph = { angle: ang, timer: telDur };
-              e.chargeTimer = clamp(3.4 - Math.max(0, state.wave - 40) * 0.02, 2.0, 3.4);
+              e.chargeTimer = clamp(3.3 - Math.max(0, state.wave - 40) * 0.028, 1.65, 3.3);
             }
           }
         } else if (e.type === 'shooter') {
@@ -5294,7 +5309,6 @@
               fleeY += ((e.y - lp.y) / pd) * w;
             }
           }
-          // Soft wall repulsion so shooters circle away from players instead of getting trapped in corners!
           const margin = 68;
           if (e.x < margin) fleeX += 1.35;
           else if (e.x > W - margin) fleeX -= 1.35;
@@ -5307,7 +5321,6 @@
           const offScreen = e.x < 34 || e.x > W - 34 || e.y < 48 || e.y > H - 34;
           const fMag = Math.hypot(fleeX, fleeY);
           if (offScreen) {
-            // Smoothly enter the arena first
             const toCenter = Math.atan2(H * 0.5 - e.y, W * 0.5 - e.x);
             wantVx = Math.cos(toCenter) * e.speed * 1.1;
             wantVy = Math.sin(toCenter) * e.speed * 1.1;
@@ -5324,19 +5337,25 @@
 
           e.fireTimer -= dt;
           if (e.fireTimer <= 0 && !offScreen && d < 640) {
-            // Wave 31+ or Elites fire Unblockable purple-crimson Plague Orbs that pierce Star-Saws & Nova!
-            const isPlagueOrb = e.isElite || (state.wave >= 31 && Math.random() < clamp(0.32 + (state.wave - 30) * 0.008, 0.32, 0.75));
-            const bSp = isPlagueOrb ? (230 + Math.min(90, state.wave * 0.8)) : (255 + Math.min(95, state.wave * 0.9));
-            pushEnemyBullet({
-              x: e.x, y: e.y, vx: Math.cos(ang) * bSp, vy: Math.sin(ang) * bSp,
-              radius: isPlagueOrb ? 9.5 : 7.5,
-              damage: isPlagueOrb ? 22 : 17,
-              isHeavy: isPlagueOrb,
-              unblockable: isPlagueOrb,
-              color: isPlagueOrb ? '#c026d3' : '#ef4444',
-              life: 3.8,
-            });
-            e.fireTimer = Math.max(0.95, 2.15 - state.wave * 0.015);
+            // Wave 31+ or Elites fire Unblockable purple-crimson Plague Orbs; Wave 55+ Elites & Wave 75+ Shooters fire 3-shot volleys!
+            const isPlagueOrb = e.isElite || (state.wave >= 31 && Math.random() < clamp(0.30 + (state.wave - 30) * 0.009, 0.30, 0.80));
+            const isVolley = (e.isElite && state.wave >= 55) || state.wave >= 75;
+            const bSp = isPlagueOrb ? (235 + Math.min(105, state.wave * 0.95)) : (255 + Math.min(105, state.wave * 0.95));
+            const spreadOffsets = isVolley ? [-0.22, 0, 0.22] : [0];
+            for (const off of spreadOffsets) {
+              const sa = ang + off;
+              const shotUnblock = off === 0 ? isPlagueOrb : (isPlagueOrb && state.wave >= 85);
+              pushEnemyBullet({
+                x: e.x, y: e.y, vx: Math.cos(sa) * bSp, vy: Math.sin(sa) * bSp,
+                radius: shotUnblock ? 9.5 : 7.5,
+                damage: shotUnblock ? 23 : 17,
+                isHeavy: shotUnblock,
+                unblockable: shotUnblock,
+                color: shotUnblock ? '#c026d3' : '#ef4444',
+                life: 3.8,
+              });
+            }
+            e.fireTimer = Math.max(0.88, 2.15 - state.wave * 0.013);
           }
         } else {
           e.vx += (Math.cos(ang) * e.speed - e.vx) * dt * 2.6;
@@ -5670,13 +5689,15 @@
   // ---- CUPHEAD x WOW RAID BOSS ABILITIES & HAZARD ENGINE ----
   function spawnBossVoidZones(boss, count) {
     const living = state.players.filter((p) => !p.downed);
-    const delay = boss.phase >= 3 ? 1.08 : 1.32;
-    for (let k = 0; k < count; k++) {
+    const tier = boss.tier || 1;
+    const delay = clamp((boss.phase >= 3 ? 1.12 : 1.38) - (tier - 1) * 0.035, 0.78, 1.38);
+    const extraCount = tier >= 7 ? 2 : tier >= 4 ? 1 : 0;
+    for (let k = 0; k < count + extraCount; k++) {
       let hx, hy;
       if (k < living.length) {
         const lp = living[k];
-        hx = clamp(lp.x + (lp.vx || 0) * 0.35 + rand(-36, 36), 80, W - 80);
-        hy = clamp(lp.y + (lp.vy || 0) * 0.35 + rand(-36, 36), 95, H - 80);
+        hx = clamp(lp.x + (lp.vx || 0) * 0.38 + rand(-34, 34), 80, W - 80);
+        hy = clamp(lp.y + (lp.vy || 0) * 0.38 + rand(-34, 34), 95, H - 80);
       } else {
         hx = rand(90, W - 90);
         hy = rand(110, H - 90);
@@ -5685,10 +5706,10 @@
         kind: 'void',
         x: hx,
         y: hy,
-        r: boss.phase >= 3 ? 66 : 58,
+        r: (boss.phase >= 3 ? 66 : 58) + Math.min(12, Math.floor(tier * 1.2)),
         timer: delay,
         maxTimer: delay,
-        damage: 26 + boss.tier * 4,
+        damage: 26 + tier * 5,
       });
     }
     state.bossCast = { label: '☠ TOXIC VOID POOLS — MOVE OUT!', progress: 0, safe: false, timer: delay, maxTimer: delay };
@@ -5696,12 +5717,13 @@
   }
 
   function startBossLaserSweep(boss, target, twin = false) {
+    const tier = boss.tier || 1;
     const baseAng = target ? Math.atan2(target.y - boss.y, target.x - boss.x) : rand(0, Math.PI * 2);
     const dir = Math.random() < 0.5 ? 1 : -1;
     const startAng = baseAng - dir * 0.92;
-    const telegraph = boss.phase >= 3 ? 1.0 : 1.2;
-    const active = boss.phase >= 3 ? 2.15 : 1.85;
-    const rotSpeed = dir * (boss.phase >= 3 ? 1.08 : 0.92);
+    const telegraph = clamp((boss.phase >= 3 ? 1.05 : 1.26) - (tier - 1) * 0.032, 0.72, 1.26);
+    const active = (boss.phase >= 3 ? 2.15 : 1.85) + Math.min(0.65, (tier - 1) * 0.07);
+    const rotSpeed = dir * ((boss.phase >= 3 ? 1.02 : 0.86) + (tier - 1) * 0.048);
     const len = Math.max(W, H) * 1.15;
     const beamCount = twin ? 2 : 1;
 
@@ -5713,11 +5735,11 @@
         angle: startAng + k * Math.PI,
         rotSpeed,
         len,
-        width: 22,
+        width: 22 + Math.min(6, Math.floor(tier * 0.6)),
         telegraph,
         maxTelegraph: telegraph,
         activeTimer: active,
-        damage: 28 + boss.tier * 4,
+        damage: 28 + tier * 5,
         firedSfx: false,
       });
     }
@@ -5734,20 +5756,21 @@
   }
 
   function startBossSafeBubble(boss) {
+    const tier = boss.tier || 1;
     const safeX = clamp(W * 0.5 + rand(-W * 0.24, W * 0.24), 130, W - 130);
     const safeY = clamp(H * 0.54 + rand(-H * 0.2, H * 0.2), 130, H - 120);
-    const delay = boss.phase >= 3 ? 2.15 : 2.55;
+    const delay = clamp((boss.phase >= 3 ? 2.25 : 2.70) - (tier - 1) * 0.065, 1.70, 2.70);
     state.hazards.push({
       kind: 'safe',
       x: safeX,
       y: safeY,
-      r: boss.phase >= 3 ? 96 : 112,
+      r: clamp((boss.phase >= 3 ? 98 : 114) - (tier - 1) * 1.8, 82, 114),
       timer: delay,
       maxTimer: delay,
-      damage: 38 + boss.tier * 5,
+      damage: 40 + tier * 6,
     });
     state.bossCast = {
-      label: '🛡 SHOCKWAVE — GET IN THE SAFE BUBBLE!',
+      label: '🛡️ SHOCKWAVE — GET IN THE SAFE BUBBLE!',
       progress: 0,
       safe: true,
       timer: delay,
@@ -5758,10 +5781,11 @@
   }
 
   function startBossPlasmaCross(boss) {
-    const telegraph = boss.phase >= 3 ? 1.1 : 1.3;
-    const active = boss.phase >= 3 ? 2.8 : 2.4;
+    const tier = boss.tier || 1;
+    const telegraph = clamp((boss.phase >= 3 ? 1.12 : 1.34) - (tier - 1) * 0.034, 0.78, 1.34);
+    const active = (boss.phase >= 3 ? 2.8 : 2.4) + Math.min(0.8, (tier - 1) * 0.08);
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const rotSpeed = dir * (boss.phase >= 3 ? 0.7 : 0.54);
+    const rotSpeed = dir * ((boss.phase >= 3 ? 0.66 : 0.52) + (tier - 1) * 0.036);
     const baseAng = rand(0, Math.PI * 0.5);
     const len = Math.max(W, H) * 1.15;
 
@@ -5773,11 +5797,11 @@
         angle: baseAng + (k * Math.PI) / 2,
         rotSpeed,
         len,
-        width: 20,
+        width: 20 + Math.min(6, Math.floor(tier * 0.6)),
         telegraph,
         maxTelegraph: telegraph,
         activeTimer: active,
-        damage: 27 + boss.tier * 4,
+        damage: 27 + tier * 5,
         firedSfx: k > 0,
       });
     }
@@ -5794,11 +5818,14 @@
   }
 
   function startBossMeteorBarrage(boss, count) {
+    const tier = boss.tier || 1;
+    const total = count + Math.floor(tier * 0.35);
+    const stepWait = clamp((boss.phase >= 3 ? 0.27 : 0.35) - (tier - 1) * 0.011, 0.16, 0.35);
     boss.meteorQueue = [];
-    for (let k = 0; k < count; k++) {
-      boss.meteorQueue.push({ wait: k * (boss.phase >= 3 ? 0.26 : 0.34) });
+    for (let k = 0; k < total; k++) {
+      boss.meteorQueue.push({ wait: k * stepWait });
     }
-    const dur = count * 0.34 + 0.9;
+    const dur = total * stepWait + 0.85;
     state.bossCast = {
       label: '☄️ METEOR BARRAGE — KEEP MOVING!',
       progress: 0,
@@ -5811,18 +5838,20 @@
   }
 
   function fireBossBouncingRing(boss, target, ph) {
-    const count = ph >= 3 ? 9 : ph === 2 ? 7 : 5;
+    const tier = boss.tier || 1;
+    const count = Math.min(13, (ph >= 3 ? 8 : ph === 2 ? 6 : 5) + Math.floor(tier * 0.45));
     const base = target ? Math.atan2(target.y - boss.y, target.x - boss.x) : 0;
-    const makeUnblockable = boss.tier >= 5;
+    const makeUnblockable = tier >= 4;
+    const sp = (ph >= 3 ? 255 : 220) + tier * 7;
     for (let k = 0; k < count; k++) {
       const a = base + (k / count) * Math.PI * 2;
       pushEnemyBullet({
         x: boss.x,
         y: boss.y,
-        vx: Math.cos(a) * (ph >= 3 ? 260 : 225),
-        vy: Math.sin(a) * (ph >= 3 ? 260 : 225),
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
         radius: 11,
-        damage: 22 + boss.tier * 2,
+        damage: 22 + tier * 2.5,
         isHeavy: makeUnblockable && k % 2 === 0,
         unblockable: makeUnblockable && k % 2 === 0,
         color: boss.accentColor || '#84cc16',
@@ -6097,27 +6126,29 @@
         else if (mod === 3) startBossLaserSweep(boss, target, true);
         else startBossMeteorBarrage(boss, ph >= 3 ? 10 : 7);
       }
-      boss.abilityTimer = Math.max(3.4, (ph >= 3 ? 4.2 : ph === 2 ? 5.0 : 5.8) - boss.tier * 0.08);
+      boss.abilityTimer = Math.max(2.5, (ph >= 3 ? 4.3 : ph === 2 ? 5.2 : 6.0) - (boss.tier - 1) * 0.22);
     }
 
-    // ---- Core Clean Cuphead Bullet Patterns (Zero Clutter, High-Skill Unblockables on Tier 4+!) ----
+    // ---- Core Clean Cuphead Bullet Patterns (Escalating Unblockables & Speed from Tier 3 -> Tier 10!) ----
     boss.attackTimer -= dt;
     if (boss.attackTimer <= 0) {
-      const highTier = boss.tier >= 4;
+      const tier = boss.tier || 1;
+      const highTier = tier >= 3;
       if (mt === 'frost' || mt === 'acid' || mt === 'kraken') {
         if (target) {
           const baseAng = Math.atan2(target.y - boss.y, target.x - boss.x);
-          const span = ph >= 3 ? 3 : 2;
+          const span = ph >= 3 ? (tier >= 7 ? 4 : 3) : 2;
+          const sp = (ph >= 3 ? 285 : 245) + tier * 7;
           for (let k = -span; k <= span; k++) {
-            const a = baseAng + k * 0.19;
+            const a = baseAng + k * 0.18;
             const isBouncy = ph >= 2 && Math.abs(k) === span;
-            const isUnblock = highTier && k === 0;
+            const isUnblock = highTier && (k === 0 || (tier >= 7 && Math.abs(k) === 2));
             pushEnemyBullet({
               x: boss.x, y: boss.y,
-              vx: Math.cos(a) * (ph >= 3 ? 295 : 255),
-              vy: Math.sin(a) * (ph >= 3 ? 295 : 255),
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp,
               radius: isUnblock ? 10 : isBouncy ? 10.5 : 8,
-              damage: 20 + boss.tier * 2,
+              damage: 20 + tier * 2.5,
               isHeavy: isUnblock,
               unblockable: isUnblock,
               color: isUnblock ? '#c026d3' : isBouncy ? (boss.accentColor || '#84cc16') : '#ef4444',
@@ -6127,53 +6158,59 @@
             });
           }
         }
-        boss.attackTimer = Math.max(0.85, (ph >= 3 ? 1.15 : ph === 2 ? 1.4 : 1.75) - boss.tier * 0.04);
+        boss.attackTimer = Math.max(0.72, (ph >= 3 ? 1.2 : ph === 2 ? 1.45 : 1.8) - (tier - 1) * 0.065);
       } else {
-        const count = Math.min(20, (ph >= 3 ? 16 : ph === 2 ? 13 : 10) + Math.floor(boss.tier * 0.6));
+        const count = Math.min(22, (ph >= 3 ? 15 : ph === 2 ? 12 : 9) + Math.floor(tier * 0.85));
         boss.spiralAngle += ph >= 3 ? 0.44 : 0.35;
+        const unblockStep = tier >= 8 ? 2 : (ph >= 3 ? 3 : 4);
+        const sp = (ph >= 3 ? 255 : ph === 2 ? 230 : 205) + tier * 6;
         for (let k = 0; k < count; k++) {
           const a = boss.spiralAngle + (k / count) * Math.PI * 2;
-          const isUnblock = highTier && (k % (ph >= 3 ? 3 : 4) === 0);
-          const sp = (ph >= 3 ? 265 : ph === 2 ? 238 : 210) + boss.tier * 4;
+          const isUnblock = highTier && (k % unblockStep === 0);
           pushEnemyBullet({
             x: boss.x, y: boss.y,
             vx: Math.cos(a) * sp,
             vy: Math.sin(a) * sp,
             radius: isUnblock ? 9.5 : 8,
-            damage: 20 + boss.tier * 2,
+            damage: 20 + tier * 2.5,
             isHeavy: isUnblock,
             unblockable: isUnblock,
             color: isUnblock ? '#c026d3' : '#ef4444',
             life: 4.4,
           });
         }
-        boss.attackTimer = Math.max(0.95, (ph >= 3 ? 1.3 : ph === 2 ? 1.6 : 1.95) - boss.tier * 0.04);
+        boss.attackTimer = Math.max(0.80, (ph >= 3 ? 1.32 : ph === 2 ? 1.62 : 1.98) - (tier - 1) * 0.068);
       }
     }
 
-    // ---- Telegraphed Cuphead Boss Lunge ----
+    // ---- Telegraphed Cuphead Boss Lunge (Faster & more frequent on late planets!) ----
     boss.chargeTimer -= dt;
     if (boss.chargeTimer <= 0 && target) {
+      const tier = boss.tier || 1;
       const ang = Math.atan2(target.y - boss.y, target.x - boss.x);
-      boss.chargeTelegraph = { angle: ang, timer: ph >= 3 ? 0.56 : 0.70 };
-      boss.chargeTimer = ph >= 3 ? 4.3 : ph === 2 ? 5.1 : 6.0;
+      const tel = clamp((ph >= 3 ? 0.62 : 0.76) - (tier - 1) * 0.024, 0.42, 0.76);
+      boss.chargeTelegraph = { angle: ang, timer: tel };
+      boss.chargeTimer = Math.max(2.9, (ph >= 3 ? 4.4 : ph === 2 ? 5.3 : 6.4) - (tier - 1) * 0.24);
       SFX.bossWarn();
     }
 
-    // ---- Coordinated Raid Add Waves (Clean cap!) ----
+    // ---- Coordinated Raid Add Waves (Scales with tier & phase!) ----
     boss.minionTimer -= dt;
-    if (boss.minionTimer <= 0 && state.enemies.length < 9) {
-      const count = ph >= 3 ? 3 : 2;
+    const addCap = (boss.tier || 1) >= 7 ? 11 : 9;
+    if (boss.minionTimer <= 0 && state.enemies.length < addCap) {
+      const tier = boss.tier || 1;
+      const count = ph >= 3 ? (tier >= 6 ? 4 : 3) : (tier >= 8 ? 3 : 2);
       for (let k = 0; k < count; k++) {
-        const addType = boss.tier >= 5 && k === 0
-          ? (boss.tier >= 7 ? 'charger' : 'sniper')
+        const addType = tier >= 5 && k === 0
+          ? (tier >= 7 ? 'charger' : 'sniper')
           : (mt === 'frost' || mt === 'acid' ? 'mitosis' : 'corona');
+        const makeElite = tier >= 7 && k === 0 && ph >= 2;
         spawnEnemy(addType, {
           x: boss.x + rand(-60, 60),
           y: boss.y + rand(-60, 60),
-        });
+        }, makeElite);
       }
-      boss.minionTimer = ph >= 3 ? 5.2 : 6.4;
+      boss.minionTimer = Math.max(4.0, (ph >= 3 ? 5.4 : 7.0) - (tier - 1) * 0.22);
     }
   }
 
