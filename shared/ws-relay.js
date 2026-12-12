@@ -175,6 +175,9 @@
     }
 
     _appendAndParse(chunk) {
+      if (this.rxBuf.length + chunk.length > 524288) {
+        this.rxBuf = new Uint8Array(0);
+      }
       const merged = new Uint8Array(this.rxBuf.length + chunk.length);
       merged.set(this.rxBuf, 0);
       merged.set(chunk, this.rxBuf.length);
@@ -195,7 +198,10 @@
             break;
           }
         }
-        if (!completeLen) break;
+        if (!completeLen) {
+          if (idx > 4) this.rxBuf = new Uint8Array(0);
+          break;
+        }
         const totalLen = idx + remLen;
         if (this.rxBuf.length < totalLen) break;
 

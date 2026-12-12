@@ -171,6 +171,15 @@
     xpCombo: 0,
     lastXpAt: 0,
     lastShootAt: 0,
+    _lastAt: {},
+    _activeVoices: 0,
+    _noiseBuf: null,
+    _throttle(key, minMs) {
+      const now = performance.now();
+      if (now - (this._lastAt[key] || 0) < minMs) return false;
+      this._lastAt[key] = now;
+      return true;
+    },
     ensure() {
       if (this.muted) return null;
       if (!this.ctx) {
@@ -184,7 +193,7 @@
     },
     tone(freq, endFreq, dur, type = 'triangle', vol = 0.1) {
       const c = this.ensure();
-      if (!c) return;
+      if (!c || c.state !== 'running' || this._activeVoices >= 18) return;
       const now = c.currentTime;
       const osc = c.createOscillator();
       const gain = c.createGain();
@@ -195,53 +204,68 @@
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(c.destination);
+      this._activeVoices++;
+      osc.onended = () => {
+        this._activeVoices = Math.max(0, this._activeVoices - 1);
+        try { osc.disconnect(); gain.disconnect(); } catch (e) {}
+      };
       osc.start(now);
-      osc.stop(now + dur);
+      osc.stop(now + dur + 0.01);
     },
     noise(dur = 0.12, vol = 0.08, filterFreq = 900) {
       const c = this.ensure();
-      if (!c) return;
-      const len = Math.max(1, Math.floor(c.sampleRate * dur));
-      const buf = c.createBuffer(1, len, c.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      if (!c || c.state !== 'running' || this._activeVoices >= 18) return;
+      if (!this._noiseBuf || this._noiseBuf.sampleRate !== c.sampleRate) {
+        const len = Math.max(1, Math.floor(c.sampleRate * 0.6));
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this._noiseBuf = buf;
+      }
+      const now = c.currentTime;
       const src = c.createBufferSource();
-      src.buffer = buf;
+      src.buffer = this._noiseBuf;
       const filter = c.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(filterFreq, c.currentTime);
+      filter.frequency.setValueAtTime(filterFreq, now);
       const gain = c.createGain();
-      gain.gain.setValueAtTime(vol, c.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       src.connect(filter);
       filter.connect(gain);
       gain.connect(c.destination);
-      src.start();
+      this._activeVoices++;
+      src.onended = () => {
+        this._activeVoices = Math.max(0, this._activeVoices - 1);
+        try { src.disconnect(); filter.disconnect(); gain.disconnect(); } catch (e) {}
+      };
+      const maxOffset = Math.max(0, this._noiseBuf.duration - dur - 0.02);
+      src.start(now, Math.random() * maxOffset, dur + 0.01);
     },
     shoot() {
-      const now = performance.now();
-      if (now - this.lastShootAt < 55) return;
-      this.lastShootAt = now;
+      if (!this._throttle('shoot', 55)) return;
       this.tone(740, 210, 0.065, 'triangle', 0.05);
     },
-    rail() { this.tone(1120, 150, 0.2, 'sawtooth', 0.085); this.noise(0.12, 0.05, 1800); },
-    missile() { this.tone(320, 680, 0.11, 'sine', 0.055); this.noise(0.08, 0.035, 1400); },
-    zap() { this.tone(940, 420, 0.085, 'square', 0.055); },
-    slice() { this.tone(1180, 520, 0.09, 'triangle', 0.07); this.noise(0.05, 0.04, 2400); },
-    shield() { this.tone(880, 1480, 0.11, 'sine', 0.08); this.tone(1320, 1760, 0.08, 'triangle', 0.05); },
+    rail() { if (!this._throttle('rail', 80)) return; this.tone(1120, 150, 0.2, 'sawtooth', 0.085); this.noise(0.12, 0.05, 1800); },
+    missile() { if (!this._throttle('missile', 65)) return; this.tone(320, 680, 0.11, 'sine', 0.055); this.noise(0.08, 0.035, 1400); },
+    zap() { if (!this._throttle('zap', 60)) return; this.tone(940, 420, 0.085, 'square', 0.055); },
+    slice() { if (!this._throttle('slice', 55)) return; this.tone(1180, 520, 0.09, 'triangle', 0.07); this.noise(0.05, 0.04, 2400); },
+    shield() { if (!this._throttle('shield', 55)) return; this.tone(880, 1480, 0.11, 'sine', 0.08); this.tone(1320, 1760, 0.08, 'triangle', 0.05); },
     wave() {
       this.tone(392, 523.25, 0.12, 'triangle', 0.085);
       setTimeout(() => this.tone(523.25, 659.25, 0.18, 'triangle', 0.09), 90);
     },
     bossBoom() {
+      if (!this._throttle('bossBoom', 75)) return;
       this.noise(0.22, 0.11, 750);
       this.tone(150, 42, 0.22, 'sawtooth', 0.1);
     },
-    nova() { this.tone(260, 52, 0.34, 'sine', 0.13); this.noise(0.24, 0.08, 700); },
-    hit() { this.tone(210, 80, 0.045, 'square', 0.04); },
-    pop() { this.tone(240, 58, 0.14, 'sawtooth', 0.075); this.noise(0.11, 0.065, 950); },
+    nova() { if (!this._throttle('nova', 80)) return; this.tone(260, 52, 0.34, 'sine', 0.13); this.noise(0.24, 0.08, 700); },
+    hit() { if (!this._throttle('hit', 45)) return; this.tone(210, 80, 0.045, 'square', 0.04); },
+    pop() { if (!this._throttle('pop', 45)) return; this.tone(240, 58, 0.14, 'sawtooth', 0.075); this.noise(0.11, 0.065, 950); },
     xp() {
       const now = performance.now();
+      if (now - this.lastXpAt < 35) return;
       if (now - this.lastXpAt < 450) this.xpCombo = Math.min(8, this.xpCombo + 1);
       else this.xpCombo = 0;
       this.lastXpAt = now;
@@ -250,6 +274,7 @@
       this.tone(f, f * 1.32, 0.09, 'sine', 0.075);
     },
     heal() {
+      if (!this._throttle('heal', 80)) return;
       this.tone(523.25, 659.25, 0.12, 'sine', 0.09);
       setTimeout(() => this.tone(659.25, 1046.5, 0.18, 'sine', 0.09), 70);
     },
@@ -2451,6 +2476,11 @@
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
   function dist(ax, ay, bx, by) { return Math.hypot(bx - ax, by - ay); }
+  function wrapAngle(a) {
+    if (!Number.isFinite(a)) return 0;
+    const tau = Math.PI * 2;
+    return ((((a + Math.PI) % tau) + tau) % tau) - Math.PI;
+  }
 
   function formatDmg(n) {
     if (n >= 10000) return (n / 1000).toFixed(1) + 'k';
@@ -2493,7 +2523,9 @@
   }
 
   function spawnParticles(x, y, color, count = 10, speed = 160, size = 3.5, kind = 'dot') {
-    for (let i = 0; i < count; i++) {
+    const roomLeft = Math.max(0, 360 - state.particles.length);
+    const n = Math.min(count, roomLeft);
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = rand(speed * 0.25, speed);
       const maxL = kind === 'puff' ? rand(0.32, 0.6) : rand(0.25, 0.56);
@@ -2518,6 +2550,7 @@
   }
 
   function spawnFloatText(x, y, text, color = '#f8fafc') {
+    if (state.floatTexts.length >= 45) state.floatTexts.shift();
     state.floatTexts.push({ x, y, vy: -42, text, color, life: 0.85, maxLife: 0.85 });
   }
 
@@ -2969,11 +3002,13 @@
 
   // ---- Harder Team Leveling -> PERSONAL Upgrade Drafts (Separate from Waves!) ----
   function addTeamXp(amount) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
     const maxWarp = Math.max(0, ...state.players.map((p) => p.upgrades.thrusters || 0));
     const mult = 1 + maxWarp * 0.12;
     state.xp += amount * mult;
 
-    while (state.xp >= state.xpNeeded) {
+    let lvGuard = 0;
+    while (Number.isFinite(state.xp) && state.xpNeeded > 0 && state.xp >= state.xpNeeded && lvGuard++ < 15) {
       const prevBlasterTier = getPrimaryBlasterTier(state.level);
       state.xp -= state.xpNeeded;
       state.level += 1;
@@ -3402,9 +3437,8 @@
     const dy = y2 - p.y;
     const lenSq = dx * dx + dy * dy || 1;
     let triggeredShatter = false;
-    for (let i = state.enemies.length - 1; i >= 0; i--) {
-      const e = state.enemies[i];
-      if (e.dying) continue;
+    for (const e of state.enemies.slice()) {
+      if (!e || e.dying || e.hp <= 0) continue;
       const t = clamp(((e.x - p.x) * dx + (e.y - p.y) * dy) / lenSq, 0, 1);
       if (dist(p.x + t * dx, p.y + t * dy, e.x, e.y) <= e.radius + width * (isEvo ? 0.85 : 0.65)) {
         // 🎯 TARGET LOCK: Mark hit enemies (+25% ALL team DMG for 4.5s & primes Cluster Rockets Detonate!)
@@ -3419,8 +3453,7 @@
           state.novas.push({ x: e.x, y: e.y, r: 12, maxR: shR, color: '#bae6fd', life: 0.36, maxLife: 0.36, isBigNova: true });
           spawnParticles(e.x, e.y, '#e0f2fe', 14, 260, 4.5, 'star');
           spawnFloatText(e.x, e.y - e.radius - 16, '❄💥 SHATTER BLAST!', '#7dd3fc');
-          for (let k = state.enemies.length - 1; k >= 0; k--) {
-            const o = state.enemies[k];
+          for (const o of state.enemies.slice()) {
             if (!o || o === e || o.dying || o.hp <= 0) continue;
             if (dist(e.x, e.y, o.x, o.y) <= shR + o.radius) {
               damageEnemy(o, Math.round(baseDmg * 0.65), '#bae6fd', p, o.x, o.y);
@@ -3452,9 +3485,8 @@
       const splashR = 48 + lv * 9;
       state.novas.push({ x: target.x, y: target.y, r: 10, maxR: splashR, color: isEvo ? '#fde047' : '#38bdf8', life: 0.26, maxLife: 0.26 });
       spawnParticles(target.x, target.y, '#e0f2fe', 9, 230, 4.2, 'star');
-      for (let i = state.enemies.length - 1; i >= 0; i--) {
-        const e = state.enemies[i];
-        if (e === target || e.dying) continue;
+      for (const e of state.enemies.slice()) {
+        if (!e || e === target || e.dying || e.hp <= 0) continue;
         if (dist(target.x, target.y, e.x, e.y) <= splashR + e.radius) {
           damageEnemy(e, Math.round(baseDmg * 0.42), '#38bdf8', p, e.x, e.y);
         }
@@ -3575,8 +3607,7 @@
       state.novas.push({ x: firstTarget.x, y: firstTarget.y, r: 10, maxR: 98, color: '#fde047', life: 0.32, maxLife: 0.32, isBigNova: true });
       spawnParticles(firstTarget.x, firstTarget.y, '#fef08a', 12, 240, 4.4, 'star');
       state.shake = Math.max(state.shake, 7);
-      for (let i = state.enemies.length - 1; i >= 0; i--) {
-        const o = state.enemies[i];
+      for (const o of state.enemies.slice()) {
         if (!o || o.dying || o.hp <= 0) continue;
         if (dist(firstTarget.x, firstTarget.y, o.x, o.y) <= 98 + o.radius) {
           o.shockTimer = Math.max(o.shockTimer || 0, 3.5);
@@ -3687,9 +3718,8 @@
     }
 
     let triggeredFlashFreeze = false;
-    for (let i = state.enemies.length - 1; i >= 0; i--) {
-      const e = state.enemies[i];
-      if (e.dying) continue;
+    for (const e of state.enemies.slice()) {
+      if (!e || e.dying || e.hp <= 0) continue;
       const d = dist(p.x, p.y, e.x, e.y);
       if (d <= maxR + e.radius) {
         e.chillTimer = Math.max(e.chillTimer || 0, 4.0);
@@ -3954,7 +3984,11 @@
     renderHud();
   }
 
+  let shatterDepth = 0;
+
   function killEnemy(e) {
+    if (!e || e._killed) return;
+    e._killed = true;
     const idx = state.enemies.indexOf(e);
     if (idx !== -1) state.enemies.splice(idx, 1);
 
@@ -3964,6 +3998,42 @@
     if (!e.isBoss && Math.random() < 0.24) {
       const word = COMIC_WORDS[Math.floor(Math.random() * COMIC_WORDS.length)];
       spawnFloatText(e.x, e.y - e.radius * 0.5, word, '#fef08a');
+    }
+
+    // Frost Shatter Explosion: Frozen viruses burst in an icy nova that damages & chills nearby viruses + heals allies!
+    // (Capped recursion depth so massive frozen packs never cause O(N^2) recursive stalls!)
+    if (!e.isBoss && e.chillTimer > 0 && (e.chillLv || 0) > 0 && !e._shattered && shatterDepth < 2) {
+      e._shattered = true;
+      shatterDepth += 1;
+      try {
+        const cLv = e.chillLv;
+        const shatterR = 72 + cLv * 12;
+        const shatterDmg = 36 + cLv * 16;
+        state.novas.push({ x: e.x, y: e.y, r: 8, maxR: shatterR, color: '#7dd3fc', life: 0.30, maxLife: 0.30, isBigNova: true });
+        spawnParticles(e.x, e.y, '#bae6fd', 12, 220, 4, 'star');
+        spawnFloatText(e.x, e.y - 24, '❄️ SHATTER!', '#7dd3fc');
+        for (const o of state.enemies.slice()) {
+          if (!o || o === e || o.dying || o.hp <= 0) continue;
+          if (dist(e.x, e.y, o.x, o.y) <= shatterR + o.radius) {
+            o.chillTimer = Math.max(o.chillTimer || 0, 2.5);
+            o.chillLv = Math.max(o.chillLv || 0, cLv);
+            o.chillPower = Math.max(o.chillPower || 0, Math.min(0.60, 0.26 + cLv * 0.07));
+            o.chillOwner = o.chillOwner || e.chillOwner;
+            damageEnemy(o, shatterDmg, '#7dd3fc', e.chillOwner || null, o.x, o.y);
+          }
+        }
+        // 🤝 CO-OP SYNERGY: Frozen shatter cools & heals nearby allies +4 HP!
+        for (const pl of state.players) {
+          if (pl.downed) continue;
+          if (dist(e.x, e.y, pl.x, pl.y) <= shatterR + 95 && pl.hp < pl.maxHp) {
+            pl.hp = Math.min(pl.maxHp, pl.hp + 4);
+            spawnParticles(pl.x, pl.y, '#7dd3fc', 4, 90, 2.8, 'star');
+            spawnFloatText(pl.x, pl.y - 30, '❄️ SHATTER +4 HP', '#bae6fd');
+          }
+        }
+      } finally {
+        shatterDepth -= 1;
+      }
     }
 
     if (e.type === 'asteroid_lg') {
@@ -3977,37 +4047,6 @@
       spawnEnemy('microbe', { x: e.x + rand(-10, 10), y: e.y + rand(-10, 10) });
     }
 
-    // Frost Shatter Explosion: Frozen viruses burst in an icy nova that damages & chills nearby viruses + heals allies!
-    if (!e.isBoss && e.chillTimer > 0 && (e.chillLv || 0) > 0 && !e._shattered) {
-      e._shattered = true;
-      const cLv = e.chillLv;
-      const shatterR = 72 + cLv * 12;
-      const shatterDmg = 36 + cLv * 16;
-      state.novas.push({ x: e.x, y: e.y, r: 8, maxR: shatterR, color: '#7dd3fc', life: 0.30, maxLife: 0.30, isBigNova: true });
-      spawnParticles(e.x, e.y, '#bae6fd', 12, 220, 4, 'star');
-      spawnFloatText(e.x, e.y - 24, '❄️ SHATTER!', '#7dd3fc');
-      for (let i = state.enemies.length - 1; i >= 0; i--) {
-        const o = state.enemies[i];
-        if (!o || o === e || o.dying || o.hp <= 0) continue;
-        if (dist(e.x, e.y, o.x, o.y) <= shatterR + o.radius) {
-          o.chillTimer = Math.max(o.chillTimer || 0, 2.5);
-          o.chillLv = Math.max(o.chillLv || 0, cLv);
-          o.chillPower = Math.max(o.chillPower || 0, Math.min(0.60, 0.26 + cLv * 0.07));
-          o.chillOwner = o.chillOwner || e.chillOwner;
-          damageEnemy(o, shatterDmg, '#7dd3fc', e.chillOwner || null, o.x, o.y);
-        }
-      }
-      // 🤝 CO-OP SYNERGY: Frozen shatter cools & heals nearby allies +4 HP!
-      for (const pl of state.players) {
-        if (pl.downed) continue;
-        if (dist(e.x, e.y, pl.x, pl.y) <= shatterR + 95 && pl.hp < pl.maxHp) {
-          pl.hp = Math.min(pl.maxHp, pl.hp + 4);
-          spawnParticles(pl.x, pl.y, '#7dd3fc', 4, 90, 2.8, 'star');
-          spawnFloatText(pl.x, pl.y - 30, '❄️ SHATTER +4 HP', '#bae6fd');
-        }
-      }
-    }
-
     if (e.isBoss) {
       finishBossDeath(e);
       return;
@@ -4015,17 +4054,22 @@
 
     SFX.pop();
     const xpTier = e.xpTier || 1;
-    state.pickups.push({
-      kind: 'xp',
-      tier: xpTier,
-      x: e.x,
-      y: e.y,
-      vx: rand(-45, 45),
-      vy: rand(-45, 45),
-      value: e.xp,
-      life: 18,
-      pulling: false,
-    });
+    if (state.pickups.length >= 140) {
+      const oldestXp = state.pickups.find((pk) => pk.kind === 'xp');
+      if (oldestXp) oldestXp.value += e.xp;
+    } else {
+      state.pickups.push({
+        kind: 'xp',
+        tier: xpTier,
+        x: e.x,
+        y: e.y,
+        vx: rand(-45, 45),
+        vy: rand(-45, 45),
+        value: e.xp,
+        life: 18,
+        pulling: false,
+      });
+    }
     // Slightly rarer heal orbs on high waves so damage sticks and dodging matters!
     const healChance = clamp(0.05 - Math.max(0, state.wave - 20) * 0.0005, 0.022, 0.05);
     if (Math.random() < healChance) {
@@ -4103,9 +4147,8 @@
         domeOwner.aegisReflectCd = 1.8;
         const refR = 145;
         state.novas.push({ x: domeOwner.x, y: domeOwner.y, r: 18, maxR: refR, color: '#38bdf8', life: 0.28, maxLife: 0.28, isBigNova: true });
-        for (let i = state.enemies.length - 1; i >= 0; i--) {
-          const e = state.enemies[i];
-          if (!e || e.dying) continue;
+        for (const e of state.enemies.slice()) {
+          if (!e || e.dying || e.hp <= 0) continue;
           const d = dist(domeOwner.x, domeOwner.y, e.x, e.y);
           if (d <= refR + e.radius) {
             if (!e.isBoss && d > 1) {
@@ -4419,8 +4462,7 @@
       z.tickTimer = (z.tickTimer || 0) - dt;
       if (z.tickTimer <= 0) {
         z.tickTimer = z.kind === 'ion' ? 0.22 : z.kind === 'blizzard' ? 0.32 : 0.35;
-        for (let j = state.enemies.length - 1; j >= 0; j--) {
-          const e = state.enemies[j];
+        for (const e of state.enemies.slice()) {
           if (!e || e.dying || e.hp <= 0) continue;
           if (dist(e.x, e.y, z.x, z.y) <= z.r + e.radius) {
             if (z.kind === 'blizzard') {
@@ -4663,16 +4705,12 @@
         const nearest = findNearestEnemy(p.x, p.y, 480);
         if (nearest) {
           const targetAng = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-          let diff = targetAng - p.angle;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          p.angle += diff * Math.min(1, dt * 12);
+          const diff = wrapAngle(targetAng - p.angle);
+          p.angle = wrapAngle(p.angle + diff * Math.min(1, dt * 12));
         } else if (p.thrusting) {
           const moveAng = Math.atan2(moveY, moveX);
-          let diff = moveAng - p.angle;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          p.angle += diff * Math.min(1, dt * 10);
+          const diff = wrapAngle(moveAng - p.angle);
+          p.angle = wrapAngle(p.angle + diff * Math.min(1, dt * 10));
         }
       }
 
@@ -4731,9 +4769,8 @@
           const oa = p.orbitAngle + (k / orbCount) * Math.PI * 2;
           const ox = p.x + Math.cos(oa) * orbRadius;
           const oy = p.y + Math.sin(oa) * orbRadius;
-          for (let i = state.enemies.length - 1; i >= 0; i--) {
-            const e = state.enemies[i];
-            if (e.dying) continue;
+          for (const e of state.enemies.slice()) {
+            if (!e || e.dying || e.hp <= 0) continue;
             if (dist(ox, oy, e.x, e.y) < e.radius + sawHitR) {
               if (!e._orbCd || state.time - e._orbCd > 0.15) {
                 e._orbCd = state.time;
@@ -4890,9 +4927,8 @@
           const dx = p2.x - p1.x;
           const dy = p2.y - p1.y;
           const lenSq = dx * dx + dy * dy || 1;
-          for (let i = state.enemies.length - 1; i >= 0; i--) {
-            const e = state.enemies[i];
-            if (e.dying) continue;
+          for (const e of state.enemies.slice()) {
+            if (!e || e.dying || e.hp <= 0) continue;
             const t = clamp(((e.x - p1.x) * dx + (e.y - p1.y) * dy) / lenSq, 0, 1);
             if (dist(p1.x + t * dx, p1.y + t * dy, e.x, e.y) <= e.radius + sliceRadius) {
               if (!e._tetherCd || state.time - e._tetherCd > 0.15) {
@@ -4910,9 +4946,8 @@
             const pRad = 125;
             state.novas.push({ x: mx, y: my, r: 10, maxR: pRad, color: '#fef08a', life: 0.34, maxLife: 0.34, isBigNova: true });
             spawnParticles(mx, my, '#fef08a', 10, 190, 3.8, 'star');
-            for (let i = state.enemies.length - 1; i >= 0; i--) {
-              const e = state.enemies[i];
-              if (!e || e.dying) continue;
+            for (const e of state.enemies.slice()) {
+              if (!e || e.dying || e.hp <= 0) continue;
               if (dist(mx, my, e.x, e.y) <= pRad + e.radius) {
                 damageEnemy(e, 70 + combinedLv * 10, '#fef08a', owner, e.x, e.y);
               }
@@ -4923,8 +4958,10 @@
     }
 
     // Update Player Bullets (Pulse Blasters, Cluster Rockets, ★ Lv 5 MIRV Bomblets, & ★ Lv 5 Sawblade Crescents!)
+    if (state.bullets.length > 220) state.bullets.splice(0, state.bullets.length - 220);
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
+      if (!b) continue;
       b.life -= dt;
       if (b.life <= 0) {
         if (b.kind === 'bomblet') {
@@ -4932,8 +4969,7 @@
           const sr = b.splashR || 54;
           state.novas.push({ x: b.x, y: b.y, r: 6, maxR: sr, color: '#fb923c', life: 0.24, maxLife: 0.24, isBigNova: true });
           spawnCartoonBurst(b.x, b.y, '#f97316', false);
-          for (let k = state.enemies.length - 1; k >= 0; k--) {
-            const o = state.enemies[k];
+          for (const o of state.enemies.slice()) {
             if (!o || o.dying || o.hp <= 0) continue;
             if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
               damageEnemy(o, b.damage, '#fb923c', owner, o.x, o.y);
@@ -4950,14 +4986,12 @@
         if (target) {
           const desired = Math.atan2(target.y - b.y, target.x - b.x);
           const cur = Math.atan2(b.vy, b.vx);
-          let diff = desired - cur;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
+          const diff = wrapAngle(desired - cur);
           const nextAng = cur + clamp(diff, -8.5 * dt, 8.5 * dt);
           b.vx = Math.cos(nextAng) * b.speed;
           b.vy = Math.sin(nextAng) * b.speed;
         }
-        if (Math.random() < dt * 24) {
+        if (Math.random() < dt * 24 && state.particles.length < 360) {
           state.particles.push({
             x: b.x - (b.vx / (b.speed || 400)) * 9,
             y: b.y - (b.vy / (b.speed || 400)) * 9,
@@ -4979,9 +5013,8 @@
         continue;
       }
 
-      for (let j = state.enemies.length - 1; j >= 0; j--) {
-        const e = state.enemies[j];
-        if (e.dying) continue;
+      for (const e of state.enemies.slice()) {
+        if (!e || e.dying || e.hp <= 0) continue;
         if (b._hitSet && b._hitSet.has(e)) continue;
         if (dist(b.x, b.y, e.x, e.y) <= b.radius + e.radius) {
           const owner = state.players.find((pl) => pl.id === b.ownerId) || null;
@@ -5006,8 +5039,7 @@
               triggerLinkConduitSurge(owner);
             }
 
-            for (let k = state.enemies.length - 1; k >= 0; k--) {
-              const o = state.enemies[k];
+            for (const o of state.enemies.slice()) {
               if (!o || o === e || o.dying || o.hp <= 0) continue;
               if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
                 damageEnemy(o, Math.round(directDmg * 0.65), '#fb923c', owner, o.x, o.y);
@@ -5071,8 +5103,7 @@
             const sr = b.splashR || 56;
             state.novas.push({ x: b.x, y: b.y, r: 6, maxR: sr, color: '#fde047', life: 0.24, maxLife: 0.24, isBigNova: true });
             spawnCartoonBurst(b.x, b.y, '#fb923c', false);
-            for (let k = state.enemies.length - 1; k >= 0; k--) {
-              const o = state.enemies[k];
+            for (const o of state.enemies.slice()) {
               if (!o || o.dying || o.hp <= 0) continue;
               if (dist(b.x, b.y, o.x, o.y) <= sr + o.radius) {
                 damageEnemy(o, b.damage, '#fde047', owner, o.x, o.y);
@@ -5144,8 +5175,8 @@
 
     const BOSS_BOOM_WORDS = ['BOOM!', 'POW!', 'CRACK!', 'KRAKOOM!', 'ZAP!'];
 
-    for (let i = state.enemies.length - 1; i >= 0; i--) {
-      const e = state.enemies[i];
+    for (const e of state.enemies.slice()) {
+      if (!e || e._killed || state.enemies.indexOf(e) === -1) continue;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.hitBounce > 0) e.hitBounce = Math.max(0, e.hitBounce - dt);
       if (e.chillTimer > 0) e.chillTimer = Math.max(0, e.chillTimer - dt);
@@ -5658,6 +5689,7 @@
       }
     }
 
+    if (state.particles.length > 360) state.particles.splice(0, state.particles.length - 360);
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const pt = state.particles[i];
       pt.life -= dt;
@@ -5668,16 +5700,20 @@
       if (pt.kind === 'puff') pt.size += dt * 7;
       if (pt.life <= 0) state.particles.splice(i, 1);
     }
+    if (state.beams.length > 48) state.beams.splice(0, state.beams.length - 48);
     for (let i = state.beams.length - 1; i >= 0; i--) {
       state.beams[i].life -= dt;
       if (state.beams[i].life <= 0) state.beams.splice(i, 1);
     }
+    if (state.novas.length > 80) state.novas.splice(0, state.novas.length - 80);
     for (let i = state.novas.length - 1; i >= 0; i--) {
       const n = state.novas[i];
       n.life -= dt;
-      n.r = n.maxR * (1 - n.life / n.maxLife);
+      const frac = clamp(1 - n.life / Math.max(0.01, n.maxLife || 0.25), 0, 1);
+      n.r = Math.max(1, (n.maxR || 20) * frac);
       if (n.life <= 0) state.novas.splice(i, 1);
     }
+    if (state.floatTexts.length > 45) state.floatTexts.splice(0, state.floatTexts.length - 45);
     for (let i = state.floatTexts.length - 1; i >= 0; i--) {
       const ft = state.floatTexts[i];
       ft.life -= dt;
@@ -9351,90 +9387,96 @@
   });
 
   function loop(ts) {
-    const dt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
+    try {
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
 
-    const pads = getConnectedPads();
-    pollMenuGamepads(pads, ts);
-    updateVisualEffects(dt);
+      const pads = getConnectedPads();
+      pollMenuGamepads(pads, ts);
+      updateVisualEffects(dt);
 
-    for (const s of stars) {
-      s.y += (s.speed * (state.mode === 'playing' ? 1 : 0.4) * dt) / H;
-      if (s.y > 1) { s.y = 0; s.x = Math.random(); }
-    }
-
-    if (state.mode === 'upgrade' && room.isHost) {
-      draftResendTick += dt;
-      if (draftResendTick >= 1.2) {
-        draftResendTick = 0;
-        resendPendingDrafts();
+      for (const s of stars) {
+        s.y += (s.speed * (state.mode === 'playing' ? 1 : 0.4) * dt) / H;
+        if (s.y > 1) { s.y = 0; s.x = Math.random(); }
       }
-    } else {
-      draftResendTick = 0;
-    }
 
-    if (state.mode === 'playing') {
-      if (room.isHost) {
-        updateHost(dt, pads);
-        hudTick += dt;
-        if (hudTick >= 0.1) {
-          hudTick = 0;
-          renderHud();
-        }
-        netTick += dt;
-        const snapInterval = room.hasOpenFastP2p && room.hasOpenFastP2p() ? 0.03 : 0.04;
-        if (netTick >= snapInterval && state.players.some((p) => !p.isLocal)) {
-          netTick = 0;
-          room.sendRealtime({ type: 'SNAP', s: buildSnapshot() });
+      if (state.mode === 'upgrade' && room.isHost) {
+        draftResendTick += dt;
+        if (draftResendTick >= 1.2) {
+          draftResendTick = 0;
+          resendPendingDrafts();
         }
       } else {
-        // Smooth 60fps client-side interpolation + velocity prediction on remote screens
-        const lerpRate = Math.min(1, dt * 18);
-        for (const pl of state.players) {
-          if (typeof pl.netX === 'number' && typeof pl.netY === 'number') {
-            pl.netX = clamp(pl.netX + (pl.vx || 0) * dt * 0.45, 0, W);
-            pl.netY = clamp(pl.netY + (pl.vy || 0) * dt * 0.45, 0, H);
-            pl.x += (pl.netX - pl.x) * lerpRate;
-            pl.y += (pl.netY - pl.y) * lerpRate;
+        draftResendTick = 0;
+      }
+
+      if (state.mode === 'playing') {
+        if (room.isHost) {
+          updateHost(dt, pads);
+          hudTick += dt;
+          if (hudTick >= 0.1) {
+            hudTick = 0;
+            renderHud();
           }
-          if (typeof pl.netAngle === 'number') {
-            let diff = pl.netAngle - pl.angle;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            pl.angle += diff * Math.min(1, dt * 20);
-          }
-        }
-        netTick += dt;
-        const fastUdp = Boolean(room.hasOpenFastP2p && room.hasOpenFastP2p());
-        const inputInterval = fastUdp ? 0.016 : 0.032; // 60Hz over local Wi-Fi WebRTC UDP!
-        const urgent = Boolean(phonePad.urgentFlush);
-        if (urgent || netTick >= inputInterval) {
-          const inp = readLocalInput(0, pads);
-          const inpKey = `${inp.mx.toFixed(2)}|${inp.my.toFixed(2)}|${inp.tx === null ? '' : inp.tx.toFixed(0)}|${inp.ty === null ? '' : inp.ty.toFixed(0)}|${inp.dash ? 1 : 0}|${inp.fire ? 1 : 0}`;
-          const changed = inpKey !== phonePad._lastSentKey;
-          if (urgent || changed || netTick >= 0.12) {
+          netTick += dt;
+          const snapInterval = room.hasOpenFastP2p && room.hasOpenFastP2p() ? 0.03 : 0.04;
+          if (netTick >= snapInterval && state.players.some((p) => !p.isLocal)) {
             netTick = 0;
-            phonePad.urgentFlush = false;
-            phonePad._lastSentKey = inpKey;
-            room.sendRealtime({ type: 'INPUT', input: inp }, { urgent });
+            room.sendRealtime({ type: 'SNAP', s: buildSnapshot() });
+          }
+        } else {
+          // Smooth 60fps client-side interpolation + velocity prediction on remote screens
+          const lerpRate = Math.min(1, dt * 18);
+          for (const pl of state.players) {
+            if (typeof pl.netX === 'number' && typeof pl.netY === 'number') {
+              pl.netX = clamp(pl.netX + (pl.vx || 0) * dt * 0.45, 0, W);
+              pl.netY = clamp(pl.netY + (pl.vy || 0) * dt * 0.45, 0, H);
+              pl.x += (pl.netX - pl.x) * lerpRate;
+              pl.y += (pl.netY - pl.y) * lerpRate;
+            }
+            if (typeof pl.netAngle === 'number') {
+              const diff = wrapAngle(pl.netAngle - pl.angle);
+              pl.angle = wrapAngle(pl.angle + diff * Math.min(1, dt * 20));
+            }
+          }
+          netTick += dt;
+          const fastUdp = Boolean(room.hasOpenFastP2p && room.hasOpenFastP2p());
+          const inputInterval = fastUdp ? 0.016 : 0.032; // 60Hz over local Wi-Fi WebRTC UDP!
+          const urgent = Boolean(phonePad.urgentFlush);
+          if (urgent || netTick >= inputInterval) {
+            const inp = readLocalInput(0, pads);
+            const inpKey = `${inp.mx.toFixed(2)}|${inp.my.toFixed(2)}|${inp.tx === null ? '' : inp.tx.toFixed(0)}|${inp.ty === null ? '' : inp.ty.toFixed(0)}|${inp.dash ? 1 : 0}|${inp.fire ? 1 : 0}`;
+            const changed = inpKey !== phonePad._lastSentKey;
+            if (urgent || changed || netTick >= 0.12) {
+              netTick = 0;
+              phonePad.urgentFlush = false;
+              phonePad._lastSentKey = inpKey;
+              room.sendRealtime({ type: 'INPUT', input: inp }, { urgent });
+            }
           }
         }
       }
-    }
 
-    const ctrlActive = isPhoneControllerActive();
-    if (touchDashBtn) {
-      const showDash = touchCtrl.isTouchDevice && state.mode === 'playing' && !ctrlActive && !room.tvMode;
-      touchDashBtn.classList.toggle('visible', showDash);
-      if (!showDash && touchCtrl.active) clearTouchSteer();
-    }
+      const ctrlActive = isPhoneControllerActive();
+      if (touchDashBtn) {
+        const showDash = touchCtrl.isTouchDevice && state.mode === 'playing' && !ctrlActive && !room.tvMode;
+        touchDashBtn.classList.toggle('visible', showDash);
+        if (!showDash && touchCtrl.active) clearTouchSteer();
+      }
 
-    if (ctrlActive) {
-      updatePhoneControllerHUD();
-    } else {
-      draw();
+      if (ctrlActive) {
+        updatePhoneControllerHUD();
+      } else {
+        draw();
+      }
+    } catch (err) {
+      if (!loop._lastErrAt || ts - loop._lastErrAt > 1500) {
+        loop._lastErrAt = ts;
+        console.error('[AstroPurge] Frame error recovered:', err);
+      }
+    } finally {
+      requestAnimationFrame(loop);
     }
-    requestAnimationFrame(loop);
   }
 
   if (room.tvMode && window.CouchRoom && window.CouchRoom.requestWakeLock) {
